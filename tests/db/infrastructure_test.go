@@ -24,6 +24,8 @@ type dbEnv struct {
 	repoRoot string
 }
 
+// startPostgres boots a disposable Postgres 17 container seeded with 01_databases.sh
+// so integration tests verify the exact same roles and database isolation used in Compose.
 func startPostgres(t *testing.T) dbEnv {
 	t.Helper()
 
@@ -41,6 +43,7 @@ func startPostgres(t *testing.T) dbEnv {
 		postgres.WithUsername("postgres"),
 		postgres.WithPassword("postgres_dev_password"),
 		postgres.WithInitScripts(initScript),
+		// Wait for two readiness logs because the official image restarts Postgres once after init scripts.
 		postgres.BasicWaitStrategies(),
 	)
 	require.NoError(t, err)
@@ -60,10 +63,12 @@ func startPostgres(t *testing.T) dbEnv {
 	}
 }
 
+// serviceDSN connects as the service's least-privilege role (<svc>_svc), never as superuser.
 func serviceDSN(scheme, endpoint, svc, dbName string) string {
 	return fmt.Sprintf("%s://%s_svc:%s_dev_password@%s/%s?sslmode=disable", scheme, svc, svc, endpoint, dbName)
 }
 
+// newMigrator loads migrations via iofs rather than file:// URLs so Windows/Linux paths behave identically.
 func newMigrator(t *testing.T, env dbEnv, svc string) *migrate.Migrate {
 	t.Helper()
 
@@ -96,6 +101,7 @@ func migrateAllUp(t *testing.T, env dbEnv) {
 	}
 }
 
+// listPublicTables returns sorted user tables in the public schema for verifying exact per-service schemas.
 func listPublicTables(t *testing.T, ctx context.Context, env dbEnv, svc string) []string {
 	t.Helper()
 
@@ -122,6 +128,8 @@ func listPublicTables(t *testing.T, ctx context.Context, env dbEnv, svc string) 
 	return tables
 }
 
+// newUUID generates an RFC 4122 v4 UUID using stdlib crypto/rand so P0.5 tests
+// don't pull in an external UUID dependency before the UUIDv7 ADR in P0.10.
 func newUUID(t *testing.T) string {
 	t.Helper()
 	var b [16]byte
@@ -217,6 +225,7 @@ func TestDatabaseFoundation(t *testing.T) {
 				require.Error(t, execErr)
 				var pgErr *pgconn.PgError
 				require.ErrorAs(t, execErr, &pgErr)
+				// PostgreSQL SQLSTATE 23514 = check_violation.
 				require.Equal(t, "23514", pgErr.Code, "expected check_violation")
 			})
 		}
@@ -255,6 +264,7 @@ func TestDatabaseFoundation(t *testing.T) {
 			RETURNING id::text
 		`
 
+		// Use a barrier channel so all 4 workers race on FOR UPDATE SKIP LOCKED at the same instant.
 		const workers = 4
 		var mu sync.Mutex
 		claimed := make([]string, 0, totalRows)
