@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres_dev_password}
+      DB_PASSWORD_CORE: ${DB_PASSWORD_CORE:-core_dev_password}
+      DB_PASSWORD_TICKETING: ${DB_PASSWORD_TICKETING:-ticketing_dev_password}
+      DB_PASSWORD_PAYMENT: ${DB_PASSWORD_PAYMENT:-payment_dev_password}
+      DB_PASSWORD_NOTIFICATION: ${DB_PASSWORD_NOTIFICATION:-notification_dev_password}
+      DB_PASSWORD_DISCOVERY: ${DB_PASSWORD_DISCOVERY:-discovery_dev_password}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4.4.1-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-platform}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-platform_dev_password}
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MGMT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8.12.1-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata: {}
+  rabbitmqdata: {}

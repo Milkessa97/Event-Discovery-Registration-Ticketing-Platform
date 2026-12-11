@@ -1,28 +1,63 @@
-.PHONY: help up down gen test migrate seed lint check
+.PHONY: help up down logs reset migrate migrate-down seed gen lint test validate-contracts check-gen check
+
+GO_FILES := $(wildcard *.go libs/*/*.go libs/*/*/*.go services/*/*.go services/*/*/*.go services/*/*/*/*.go services/*/*/*/*/*.go services/*/*/*/*/*/*.go services/*/*/*/*/*/*/*.go tests/*/*.go tools/*/*.go gen/*/*.go gen/*/*/*.go gen/*/*/*/*.go gen/*/*/*/*/*.go)
+export GOLANGCI_LINT_CACHE ?= $(CURDIR)/tmp/golangci-lint
+
+COMPOSE := docker compose $(if $(wildcard .env),--env-file .env) -f deploy/compose/docker-compose.yml
 
 help:
-	@echo "Targets: up, down, gen, test, migrate, seed, lint, check"
+	@echo "Targets: up, down, logs, reset, migrate, migrate-down, seed, gen, lint, test, check"
 
 up:
-	@echo "TODO(P0): wire docker compose up once deploy/compose/docker-compose.yml is added"
+	$(COMPOSE) up -d
 
 down:
-	@echo "TODO(P0): wire docker compose down once deploy/compose/docker-compose.yml is added"
+	$(COMPOSE) down
 
-gen:
-	@echo "TODO(P0): wire contract codegen once contracts/ generators are chosen"
+logs:
+	$(COMPOSE) logs -f
+
+reset:
+	$(COMPOSE) down -v
+
+ifeq ($(OS),Windows_NT)
+  BASH := "C:/Program Files/Git/bin/bash.exe"
+else
+  BASH := bash
+endif
 
 migrate:
-	@echo "TODO(P0): wire golang-migrate once service migrations are added"
+	$(BASH) tools/migrate.sh up
+
+migrate-down:
+	$(BASH) tools/migrate.sh down 1
 
 seed:
-	@echo "TODO(P0): wire seed script once tools/seed is added"
+	@echo "TODO(P1): run seed script once tools/seed is added"
+
+gen:
+	@echo "gen: no contracts yet (placeholder until P0.7)"
 
 lint:
+ifeq ($(strip $(GO_FILES)),)
+	@echo "lint: no Go packages yet; skipping golangci-lint and go vet"
+else
+	golangci-lint run ./...
 	go vet ./...
+endif
 
 test:
+ifeq ($(strip $(GO_FILES)),)
+	@echo "test: no Go packages yet; skipping go test"
+else
 	go test ./...
+endif
 
-check: lint test
-	@echo "TODO(P0): add golangci-lint, import-boundary lint, contract validation, and make gen diff check"
+validate-contracts:
+	@echo "validate-contracts: contracts/ is empty (placeholder until P0.7)"
+
+check-gen: gen
+	@echo "check-gen: gen/ is empty (placeholder until P0.7)"
+
+check: lint test validate-contracts check-gen
+	@echo "make check passed"

@@ -1,0 +1,142 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - depguard
+  settings:
+    depguard:
+      rules:
+        libs-no-services:
+          list-mode: lax
+          files:
+            - "**/libs/**"
+          deny:
+            - pkg: event-platform/services
+              desc: "libs/ must never import any service"
+
+        core-isolation:
+          list-mode: lax
+          files:
+            - "**/services/core/**"
+          deny:
+            - pkg: event-platform/services/ticketing
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/payment
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/notification
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/discovery
+              desc: "services must not import another service; use contracts (gRPC/events)"
+
+        ticketing-isolation:
+          list-mode: lax
+          files:
+            - "**/services/ticketing/**"
+          deny:
+            - pkg: event-platform/services/core
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/payment
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/notification
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/discovery
+              desc: "services must not import another service; use contracts (gRPC/events)"
+
+        payment-isolation:
+          list-mode: lax
+          files:
+            - "**/services/payment/**"
+          deny:
+            - pkg: event-platform/services/core
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/ticketing
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/notification
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/discovery
+              desc: "services must not import another service; use contracts (gRPC/events)"
+
+        notification-isolation:
+          list-mode: lax
+          files:
+            - "**/services/notification/**"
+          deny:
+            - pkg: event-platform/services/core
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/ticketing
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/payment
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/discovery
+              desc: "services must not import another service; use contracts (gRPC/events)"
+
+        discovery-isolation:
+          list-mode: lax
+          files:
+            - "**/services/discovery/**"
+          deny:
+            - pkg: event-platform/services/core
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/ticketing
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/payment
+              desc: "services must not import another service; use contracts (gRPC/events)"
+            - pkg: event-platform/services/notification
+              desc: "services must not import another service; use contracts (gRPC/events)"
+
+        domain-and-app-no-frameworks:
+          list-mode: lax
+          files:
+            - "**/internal/domain/**"
+            - "**/internal/app/**"
+          deny:
+            - pkg: github.com/gin-gonic/gin
+              desc: "domain and app must not import HTTP frameworks"
+            - pkg: github.com/jackc/pgx
+              desc: "domain and app must not import database drivers"
+            - pkg: github.com/rabbitmq/amqp091-go
+              desc: "domain and app must not import the RabbitMQ client"
+            - pkg: github.com/redis/go-redis
+              desc: "domain and app must not import the Redis client"
+            - pkg: google.golang.org/grpc
+              desc: "domain and app must not import gRPC"
+            - pkg: event-platform/services/core/internal/adapters
+              desc: "domain and app must not import adapters"
+            - pkg: event-platform/services/core/internal/platform
+              desc: "domain and app must not import platform"
+            - pkg: event-platform/services/ticketing/internal/adapters
+              desc: "domain and app must not import adapters"
+            - pkg: event-platform/services/ticketing/internal/platform
+              desc: "domain and app must not import platform"
+            - pkg: event-platform/services/payment/internal/adapters
+              desc: "domain and app must not import adapters"
+            - pkg: event-platform/services/payment/internal/platform
+              desc: "domain and app must not import platform"
+            - pkg: event-platform/services/notification/internal/adapters
+              desc: "domain and app must not import adapters"
+            - pkg: event-platform/services/notification/internal/platform
+              desc: "domain and app must not import platform"
+            - pkg: event-platform/services/discovery/internal/adapters
+              desc: "domain and app must not import adapters"
+            - pkg: event-platform/services/discovery/internal/platform
+              desc: "domain and app must not import platform"
+
+        domain-no-app:
+          list-mode: lax
+          files:
+            - "**/internal/domain/**"
+          deny:
+            - pkg: event-platform/services/core/internal/app
+              desc: "domain must not import app"
+            - pkg: event-platform/services/ticketing/internal/app
+              desc: "domain must not import app"
+            - pkg: event-platform/services/payment/internal/app
+              desc: "domain must not import app"
+            - pkg: event-platform/services/notification/internal/app
+              desc: "domain must not import app"
+            - pkg: event-platform/services/discovery/internal/app
+              desc: "domain must not import app"
