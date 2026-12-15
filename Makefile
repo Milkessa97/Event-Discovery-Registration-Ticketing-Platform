@@ -2,6 +2,7 @@
 
 GO_FILES := $(wildcard *.go libs/*/*.go libs/*/*/*.go services/*/*.go services/*/*/*.go services/*/*/*/*.go services/*/*/*/*/*.go services/*/*/*/*/*/*.go services/*/*/*/*/*/*/*.go tests/*/*.go tools/*/*.go gen/*/*.go gen/*/*/*.go gen/*/*/*/*.go gen/*/*/*/*/*.go)
 export GOLANGCI_LINT_CACHE ?= $(CURDIR)/tmp/golangci-lint
+export BUF_CACHE_DIR ?= $(CURDIR)/tmp/buf
 
 COMPOSE := docker compose $(if $(wildcard .env),--env-file .env) -f deploy/compose/docker-compose.yml
 
@@ -36,7 +37,8 @@ seed:
 	@echo "TODO(P1): run seed script once tools/seed is added"
 
 gen:
-	@echo "gen: no contracts yet (placeholder until P0.7)"
+	buf generate
+	oapi-codegen --config contracts/openapi/skeleton/oapi-codegen.yaml contracts/openapi/skeleton/v1.yaml
 
 lint:
 ifeq ($(strip $(GO_FILES)),)
@@ -54,10 +56,10 @@ else
 endif
 
 validate-contracts:
-	@echo "validate-contracts: contracts/ is empty (placeholder until P0.7)"
+	buf lint
 
 check-gen: gen
-	@echo "check-gen: gen/ is empty (placeholder until P0.7)"
+	git diff --exit-code gen/
 
 check: lint test validate-contracts check-gen
 	@echo "make check passed"

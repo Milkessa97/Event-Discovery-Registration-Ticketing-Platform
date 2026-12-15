@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+// Temporary P0 walking-skeleton contract; deleted in P1.
+package skeleton.v1;
+
+option go_package = "event-platform/gen/proto/skeleton/v1;skeletonv1";
+
+// PingService verifies internal gRPC communication and correlation ID propagation.
+service PingService {
+  rpc Ping(PingRequest) returns (PingResponse);
+}
+
+message PingRequest {}
+
+message PingResponse {
+  string service = 1;
+  string correlation_id = 2;
+  string timestamp = 3;
+}

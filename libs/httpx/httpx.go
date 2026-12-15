@@ -1,0 +1,120 @@
+// Package httpx provides shared HTTP middleware and health/error responses for Gin services.
+// It holds only technical HTTP plumbing (correlation ID, logging, recovery, healthz/readyz), never business logic.
+package httpx
+
+import (
+	"context"
+	"crypto/rand"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"event-platform/libs/logging"
+)
+
+// CorrelationIDHeader is the HTTP header accepted and echoed on every request.
+const CorrelationIDHeader = "X-Correlation-Id"
+
+// ProblemError matches the single platform error envelope defined in PRD-engineering.md section 4.6.
+type ProblemError struct {
+	Type          string `json:"type"`
+	Title         string `json:"title"`
+	Status        int    `json:"status"`
+	Detail        string `json:"detail"`
+	CorrelationID string `json:"correlation_id"`
+}
+
+// WriteProblem writes a consistent JSON error response including the request's correlation_id.
+func WriteProblem(c *gin.Context, status int, errType, title, detail string) {
+	corrID := logging.CorrelationIDFromContext(c.Request.Context())
+	c.AbortWithStatusJSON(status, ProblemError{
+		Type:          errType,
+		Title:         title,
+		Status:        status,
+		Detail:        detail,
+		CorrelationID: corrID,
+	})
+}
+
+// CorrelationID reads X-Correlation-Id from the incoming request (or generates one if missing),
+// stores it in the request context, and echoes it on the response header.
+func CorrelationID() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		corrID := strings.TrimSpace(c.GetHeader(CorrelationIDHeader))
+		if corrID == "" {
+			corrID = newCorrelationID()
+		}
+
+		ctx := logging.WithCorrelationID(c.Request.Context(), corrID)
+		c.Request = c.Request.WithContext(ctx)
+		c.Writer.Header().Set(CorrelationIDHeader, corrID)
+		c.Next()
+	}
+}
+
+// RequestLogger emits one structured JSON access log per HTTP request with service and correlation_id.
+func RequestLogger(logger *slog.Logger) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+
+		logger.InfoContext(
+			c.Request.Context(),
+			"http request",
+			slog.String("method", c.Request.Method),
+			slog.String("path", c.Request.URL.Path),
+			slog.Int("status", c.Writer.Status()),
+			slog.Int64("duration_ms", time.Since(start).Milliseconds()),
+		)
+	}
+}
+
+// Recovery catches unexpected panics, logs the panic internally with correlation_id,
+// and returns a clean 500 ProblemError without leaking internal details to clients.
+func Recovery(logger *slog.Logger) gin.HandlerFunc {
+	return gin.CustomRecovery(func(c *gin.Context, recovered any) {
+		logger.ErrorContext(
+			c.Request.Context(),
+			"http panic recovered",
+			slog.Any("panic", recovered),
+			slog.String("path", c.Request.URL.Path),
+		)
+		WriteProblem(c, http.StatusInternalServerError, "internal_error", "Internal server error", "An unexpected error occurred")
+	})
+}
+
+// Healthz returns 200 OK as long as the HTTP server process is alive.
+func Healthz() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	}
+}
+
+// Readyz runs check with a short deadline and returns 503 if any required dependency is down.
+func Readyz(check func(ctx context.Context) error) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
+
+		if err := check(ctx); err != nil {
+			WriteProblem(c, http.StatusServiceUnavailable, "service_unavailable", "Service not ready", err.Error())
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"status": "ready"})
+	}
+}
+
+// newCorrelationID generates an RFC 4122 v4 UUID using crypto/rand without pulling in external packages.
+func newCorrelationID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return fmt.Sprintf("req-%d", time.Now().UnixNano())
+	}
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}

@@ -1,0 +1,5 @@
+package: skeletonv1
+output: gen/openapi/skeleton/v1/ping.gen.go
+generate:
+  gin-server: true
+  models: true

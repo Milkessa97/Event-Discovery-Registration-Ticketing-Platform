@@ -25,10 +25,17 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Install golangci-lint
+      - name: Install golangci-lint and codegen tools
         run: |
-          curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$(go env GOPATH)/bin" v2.15.0
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          BIN_DIR="$(go env GOPATH)/bin"
+          mkdir -p "$BIN_DIR"
+          curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$BIN_DIR" v2.15.0
+          curl -sSfL https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Linux-x86_64 -o "$BIN_DIR/buf"
+          chmod +x "$BIN_DIR/buf"
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+          go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
 
       - name: Verify Docker is available
         run: docker --version

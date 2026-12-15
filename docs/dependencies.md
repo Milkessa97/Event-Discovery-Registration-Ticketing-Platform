@@ -17,7 +17,7 @@ Names only: **check each project's repository for the current import path and ma
 | gRPC and protobuf | `google.golang.org/grpc`, `google.golang.org/protobuf` |
 | Protobuf and OpenAPI code generation | `buf` (protobuf), `oapi-codegen` v2 (Go OpenAPI) |
 | JWT and JWKS | *(choose in P0)* `golang-jwt/jwt` and/or `lestrrat-go/jwx` |
-| Logging | *(choose in P0)* `rs/zerolog` or standard `log/slog` |
+| Logging | Go standard library `log/slog` |
 | Testing | `stretchr/testify`, `testcontainers/testcontainers-go` |
 | Metrics and tracing | `prometheus/client_golang`, OpenTelemetry Go SDK |
 | Email sending | *(choose with the email provider)* |
