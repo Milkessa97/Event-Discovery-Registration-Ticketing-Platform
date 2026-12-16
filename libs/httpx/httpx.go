@@ -4,14 +4,13 @@ package httpx
 
 import (
 	"context"
-	"crypto/rand"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"event-platform/libs/logging"
 )
@@ -108,13 +107,11 @@ func Readyz(check func(ctx context.Context) error) gin.HandlerFunc {
 	}
 }
 
-// newCorrelationID generates an RFC 4122 v4 UUID using crypto/rand without pulling in external packages.
+// newCorrelationID generates a time-ordered UUIDv7 per ADR-0010.
 func newCorrelationID() string {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return fmt.Sprintf("req-%d", time.Now().UnixNano())
+	id, err := uuid.NewV7()
+	if err != nil {
+		return uuid.NewString()
 	}
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+	return id.String()
 }

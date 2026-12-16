@@ -10,22 +10,22 @@ Names only: **check each project's repository for the current import path and ma
 |---|---|
 | HTTP framework | `gin-gonic/gin` |
 | Postgres driver | `jackc/pgx` |
-| Type-safe SQL | `sqlc` (tool) |
+| Type-safe SQL | `sqlc` (`v1.31.1`) |
 | Migrations | `golang-migrate/migrate` |
 | RabbitMQ client | `rabbitmq/amqp091-go` |
-| Redis client | `redis/go-redis` |
+| Redis client | `redis/go-redis` (`github.com/redis/go-redis/v9` `v9.24.1`) |
 | gRPC and protobuf | `google.golang.org/grpc`, `google.golang.org/protobuf` |
 | Protobuf and OpenAPI code generation | `buf` (protobuf), `oapi-codegen` v2 (Go OpenAPI) |
-| JWT and JWKS | *(choose in P0)* `golang-jwt/jwt` and/or `lestrrat-go/jwx` |
+| JWT and JWKS | `github.com/golang-jwt/jwt/v5` (`v5.3.1`) with stdlib `crypto/ed25519` (`EdDSA`) and internal `/.well-known/jwks.json` (ADR-0014) |
 | Logging | Go standard library `log/slog` |
-| UUIDv7 | `google/uuid` (`uuid.NewV7()`) |
+| UUIDv7 | `google/uuid` (`uuid.NewV7()`, `v1.6.0`) |
 | Testing | `stretchr/testify`, `testcontainers/testcontainers-go` |
 | Metrics and tracing | `prometheus/client_golang`, OpenTelemetry Go SDK |
-| Email sending | *(choose with the email provider)* |
+| Email sending | Go standard library `net/smtp` + `html/template` behind a `Mailer` port (Mailpit in Compose dev, memory fake in tests, SMTP relay in prod; ADR-0015) |
 
 ## Frontend (`web`)
 
-Next.js, React, TypeScript, `openapi-typescript` (generated API types). UI component library and styling approach: *(choose before the first screen)*.
+Next.js (App Router), React, TypeScript, `openapi-typescript` (generated API types), and Tailwind CSS (no heavy UI component library; ADR-0017).
 
 ## Tooling
 

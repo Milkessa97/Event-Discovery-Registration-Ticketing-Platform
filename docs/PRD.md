@@ -109,7 +109,7 @@ Anyone publishing events: a solo promoter, club committee, company team, or univ
 A member of an organization with permission only to scan tickets and view the attendee list for assigned events.
 
 ### 5.4 Platform admin
-Internal user who approves first-time organizers' events, handles reports, and handles refunds or disputes.
+Internal user who verifies organizations for paid events, handles post-publish event takedowns and reports, and handles refunds or disputes.
 
 ---
 
@@ -136,7 +136,7 @@ Priority: **P0** = required for launch, **P1** = launch if time allows, **P2** =
 
 | ID | Requirement | Priority |
 |---|---|---|
-| AUTH-1 | Sign up and log in with phone number (OTP) and/or Google; Telegram login or deep-link account linking if the Telegram channel is chosen. | P0 |
+| AUTH-1 | Sign up and log in with email 6-digit login code (`/v1/auth/login-codes`) and/or Google; optional Telegram deep-link account linking for notifications if the Telegram channel is enabled. | P0 |
 | AUTH-2 | Onboarding collects city and selects interests from a fixed category list (minimum 3). | P0 |
 | AUTH-3 | Users can edit interests, city, and notification channels at any time. | P0 |
 | AUTH-4 | Optional preference inputs: preferred days, price range, format (in person / online). | P1 |
@@ -146,9 +146,9 @@ Priority: **P0** = required for launch, **P1** = launch if time allows, **P2** =
 | ID | Requirement | Priority |
 |---|---|---|
 | ORG-1 | Auto-create an organization on first event creation (section 6.2). | P0 |
-| ORG-2 | Organization can be renamed and given a logo, cover image, description, social links, and a custom URL slug. | P0 |
-| ORG-3 | Public profile page lists upcoming and past events and a verified review summary. | P0 |
-| ORG-4 | Owner can invite members by phone or email and assign `staff` or `checkin`. | P1 |
+| ORG-2 | Organization can be renamed and given a logo, description, and a custom URL slug. Public org page shows `verified`, `featured_event`, `upcoming_count`, `follower_count`, and upcoming/past events. | P0 |
+| ORG-3 | Public profile page lists upcoming and past events and a verified review summary (once reviews are added). | P0 |
+| ORG-4 | Owner can invite members by email (`organization_invitations` with preview/accept/revoke) and assign `staff` or `checkin`. | P0 |
 | ORG-5 | Attendees can **follow** an organization. Follows are a feed signal and enable notifications for new events. | P0 |
 | ORG-6 | Subscribable organizer calendar feed (`.ics` URL) of upcoming events. | P1 |
 
@@ -188,9 +188,8 @@ Priority: **P0** = required for launch, **P1** = launch if time allows, **P2** =
 
 | State | Meaning |
 |---|---|
-| `draft` | Private; only organization members can see it. |
-| `pending_review` | Submitted by a first-time organizer; waiting for admin approval. |
-| `published` | Public; registration open unless closed or sold out. |
+| `draft` | Private; only organization members can see it (only `draft` events that were never published can be deleted). |
+| `published` | Public immediately on publish; registration open unless closed or sold out. Reviewed post-publish by admins. |
 | `closed` | Public; registration closed, event not yet over. |
 | `completed` | Event has ended; reviews and certificates available. |
 | `cancelled` | Cancelled; visible with a notice; refunds processed for paid tickets. |
@@ -226,7 +225,7 @@ Registration status per attendee: `applied → approved | waitlisted | rejected 
 
 ### 7.8 Paid ticket readiness rules
 
-An organization can enable paid tickets on an event only if date, time, and location (or online access plan) are confirmed; capacity and ticket types are configured; a refund and cancellation policy is written; payout details are on file; and the organization has passed manual approval (first-time organizers).
+An organization can enable paid tickets on an event only if date, time, and location (or online access plan) are confirmed; capacity and ticket types are configured; a refund and cancellation policy is written; payout details are on file; and the organization has been **verified** by a platform admin (`verified = true`, emitting `organization.verification_changed`).
 
 ### 7.9 Payments and settlement
 
@@ -246,7 +245,7 @@ An organization can enable paid tickets on an event only if date, time, and loca
 |---|---|---|
 | CHK-1 | QR scanner in the web app for `owner`, `staff`, and `checkin` roles. | P0 |
 | CHK-2 | **Offline-capable check-in:** staff download the event's ticket list beforehand and scan without connectivity; scans sync on reconnect. | P0 |
-| CHK-3 | Manual check-in by name or phone number as a fallback. | P0 |
+| CHK-3 | Manual check-in by name or email as a fallback. | P0 |
 | CHK-4 | Live count of checked-in vs. registered. | P1 |
 | CHK-5 | Conflict handling when two offline devices scan the same ticket: earliest valid timestamp wins, duplicate flagged. | P1 |
 | CHK-6 | **Per-session check-in** for multi-session events, with an attendance percentage per registrant. | P1 |
@@ -264,7 +263,7 @@ An organization can enable paid tickets on an event only if date, time, and loca
 
 | ID | Requirement | Priority |
 |---|---|---|
-| NTF-1 | Channels: in-app, email, and one messaging channel. **Telegram bot is the leading candidate**; SMS is the alternative. Decide in Phase 0 based on reach, cost, and reliability (H9). | P0 |
+| NTF-1 | Channels: in-app, **email** (baseline), and optionally a **Telegram bot** and web push. Decide Telegram scope based on reach and reliability (H9). | P0 |
 | NTF-2 | Transactional: registration outcome, ticket delivery, reminders, event changes, cancellation, refund status, waitlist promotion. | P0 |
 | NTF-3 | Discovery: new events from followed organizations; optional weekly digest of recommended events. Opt-in with easy unsubscribe. | P1 |
 | NTF-4 | Users control channels and frequency in settings. | P0 |
@@ -285,8 +284,8 @@ An organization can enable paid tickets on an event only if date, time, and loca
 
 | ID | Requirement | Priority |
 |---|---|---|
-| ADM-1 | Review queue for `pending_review` events (first-time organizers). | P0 |
-| ADM-2 | Review queue for reported events, organizations, and reviews. | P0 |
+| ADM-1 | Post-publish event review queue (newest first, flagged first) with ability to unpublish. | P0 |
+| ADM-2 | Review queue for reported events, organizations, and reviews; organization verification queue for paid tickets. | P0 |
 | ADM-3 | Unpublish an event, suspend an organization, and refund orders, all recorded in an audit log. | P0 |
 | ADM-4 | Basic search of users, events, orders. | P0 |
 | ADM-5 | Dashboard of platform health metrics (section 13). | P1 |
@@ -322,7 +321,7 @@ An organization can enable paid tickets on an event only if date, time, and loca
 ### 8.1 Organizer running an oversubscribed program
 1. Signs up, creates the event; an organization is auto-created.
 2. Sets registration mode to application with selection, adds questions, sets a target number of seats and an optional waitlist.
-3. Event goes to `pending_review` (first event), then `published` after approval.
+3. Event publishes immediately (`published`) and enters the post-publish admin review queue.
 4. Shares the link on Telegram; applications arrive.
 5. Filters, tags, and shortlists applicants; approves in bulk; rejected and waitlisted applicants are notified.
 6. On each session day: downloads the offline list and scans tickets per session.
@@ -362,7 +361,7 @@ Learned weights, collaborative filtering, and embeddings, only when justified by
 
 ## 10. Platform strategy
 
-- **Phase 1:** responsive, mobile-first web app (PWA) with web push where supported, plus the chosen messaging channel (Telegram bot or SMS). Event pages must work as plain shared links, since many users will arrive from Telegram or social posts and should never be forced to install an app.
+- **Phase 1:** responsive, mobile-first web app (PWA) with email notifications as baseline (plus optional web push / Telegram bot later). Event pages must work as plain shared links, since many users will arrive from Telegram or social posts and should never be forced to install an app.
 - **Offline check-in** is the one capability to test early on the low-end Android devices staff will use. If browser storage proves unreliable, a native scanner for organizers is the first native component.
 - **Native attendee app** is considered only after launch triggers defined by the team (for example repeat attendance and push opt-in rate), with thresholds set before launch. If triggered, React Native with Expo reuses the existing TypeScript skills and API layer; wrapping the PWA for the Play Store is a cheaper intermediate step.
 
@@ -393,7 +392,7 @@ Detailed architecture, services, queues, caches, payment handling, and concurren
 
 | Domain | Tables |
 |---|---|
-| Identity | `users`, `organizations`, `organization_members` (role field) |
+| Identity | `users`, `auth_identities`, `email_login_codes`, `refresh_tokens`, `organizations`, `organization_members` (role field), `organization_invitations`, `organization_follows` |
 | Events | `events`, `event_sessions`, `event_categories`, `event_tags`, `event_tag_assignments` |
 | Registration | `registration_questions`, `registrations`, `registration_answers`, `waitlist_entries` |
 | Ticketing | `ticket_types`, `orders`, `order_items`, `payments`, `tickets`, `check_ins`, `refunds`, `payouts`, `promo_codes` |
@@ -401,7 +400,7 @@ Detailed architecture, services, queues, caches, payment handling, and concurren
 | Trust | `reviews`, `review_responses`, `reports`, `certificates` |
 | Platform | `notifications`, `audit_logs`, `webhook_events`, `idempotency_keys` |
 
-Deferred: roles and permissions tables, groups, invitations, provider and sponsorship tables, ledger accounts, reputation tables, workspaces.
+Deferred: granular RBAC permission tables, groups, provider and sponsorship tables, double-entry ledger accounts, reputation tables, workspaces.
 
 ### 12.2 Key constraints
 - A ticket belongs to exactly one order item (or one confirmed free registration) and has at most one check-in per session.
@@ -467,9 +466,9 @@ Dates are TBD pending team capacity.
 | Milestone | Scope | Exit criteria |
 |---|---|---|
 | **M0: Validation** | Section 14.1. | Beachhead chosen; committed pilot organizers; thresholds written. |
-| **M1: Organizer core** | Auth, organizations, events, slugs, calendar links, registration questions, approval queue, free RSVP and QR tickets, attendee list and export, offline check-in, admin approval queue. P1 if time: waitlist with auto-promotion, basic selection tools. | A real program runs end to end from application to check-in. |
+| **M1: Organizer core** | Auth (email login codes + Google), organizations, email invitations, events, slugs, calendar links, registration questions, approval queue, free RSVP and QR tickets, attendee list and export, offline check-in, post-publish moderation queue. P1 if time: waitlist with auto-promotion, basic selection tools. | A real program runs end to end from application to check-in. |
 | **M2: Programs and attendance** | Multi-session events, per-session check-in, certificates with verification, "My attendance" page, announcements. | A multi-session program issues verified certificates. |
-| **M3: Preferences, feed, and messaging** | Onboarding interests, follows, ranked feed with reason labels, search and filters, event logging, chronological holdout, Telegram or SMS notifications. | Feed live; interactions logged with variant. |
+| **M3: Preferences, feed, and messaging** | Onboarding interests, follows, ranked feed with reason labels, search and filters, event logging, chronological holdout, email and optional Telegram notifications. | Feed live; interactions logged with variant. |
 | **M4: Paid tickets** | Payment provider integration, orders, hold-and-release inventory, webhook verification, refunds, manual payouts, all-in pricing, promo codes and early-bird tiers. | A paid pilot event completes and settles correctly. |
 | **M5: Reviews and polish** | Verified reviews, organizer responses, reporting, organizer analytics, digest tuning. | Reviews appear only for checked-in attendees. |
 

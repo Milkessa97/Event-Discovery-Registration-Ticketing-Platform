@@ -94,7 +94,7 @@ flowchart LR
 | `core` | Users, authentication, organizations, memberships, follows, events, categories, public profile pages | Go | Standard CRUD domain; owns identity and event content. Identity and catalog are kept together deliberately to avoid a chatty, low-value split. |
 | `ticketing` | Ticket types, inventory, holds, orders, tickets, QR signing, check-in, offline sync, refunds (business side) | Go | Strongest consistency requirements; hot path during sales spikes; needs to scale and be tuned independently. |
 | `payment` | Provider adapter, payment initiation, webhook ingestion and verification, payment state machine, fees, payables, payouts record, reconciliation | Go | Isolates provider integration, secrets, and webhook endpoints; narrow, security-sensitive surface; independent release cadence. |
-| `notification` | Consumes events; sends email, SMS, Telegram, web push; preferences, templates, retries, rate limits | Go | Asynchronous, bursty, constrained by third-party limits; failures must never block checkout. |
+| `notification` | Consumes events; sends email, optional Telegram, web push; preferences, templates, retries, rate limits | Go | Asynchronous, bursty, constrained by third-party limits; failures must never block checkout. |
 | `discovery` | Feed ranking (rules v1), search, user affinity features, interaction-event ingestion, A/B assignment | Go | Read-heavy; different scaling profile; rules v1 needs SQL, Redis, and singleflight without duplicating `libs/`; ML is deferred behind contracts (ADR-0012). |
 
 **ADR-002:** *Merge identity and catalog into `core`.* Splitting them would create synchronous coupling on almost every request with no independent scaling benefit.
@@ -140,7 +140,7 @@ Rules: additive changes only within a version; breaking changes bump `schema_ver
 
 | Producer | Events |
 |---|---|
-| `core` | `user.created`, `organization.created`, `event.published`, `event.updated`, `event.cancelled`, `follow.created` |
+| `core` | `user.created`, `user.updated`, `organization.created`, `organization.updated`, `organization.member_changed`, `organization.verification_changed`, `event.published`, `event.updated`, `event.closed`, `event.cancelled`, `follow.created`, `follow.deleted` |
 | `ticketing` | `hold.created`, `hold.expired`, `order.created`, `order.confirmed`, `order.expired`, `ticket.issued`, `ticket.checked_in`, `refund.requested` |
 | `payment` | `payment.initiated`, `payment.succeeded`, `payment.failed`, `refund.succeeded`, `payout.recorded` |
 | clients via `discovery` ingest API | `interaction.*` (impression, view, search, save, share, dismiss) |
@@ -153,6 +153,7 @@ Rules: additive changes only within a version; breaking changes bump `schema_ver
 - Consumers use **manual acknowledgements**, sent only after the handler's database transaction commits, with a bounded prefetch.
 - Failed messages go through TTL-based retry queues with increasing delays, then to a dead-letter exchange and a `<queue>.dlq` queue for inspection and replay.
 - Use quorum queues where the broker runs clustered; single-node classic queues are fine for local development.
+- Contact details and secrets (6-digit login codes, invitation links) never travel through RabbitMQ events. `core` sends secret-bearing emails directly through the shared mailer (`net/smtp`); `notification` sends all other notifications asynchronously and resolves contact details via `core.v1.UserDirectoryService.GetContacts`.
 
 ### 4.6 API design standards
 
@@ -408,7 +409,7 @@ Each consumer records processed message IDs in an `inbox` table inside the handl
 | User feed | `feed:{user}:{ranker_version}` | Short TTL | Skipped for holdout group where required for fairness of the A/B test. |
 | Approximate availability | `avail:{ticket_type}` | Few seconds | Display only; purchase always checks the database. |
 | Rate limiting | `rl:{route}:{subject}` | Window-based | Token bucket via Lua script. |
-| OTP and login throttles | `otp:{phone}` | Minutes | Prevents abuse and SMS cost attacks. |
+| Login code throttles | `login_code:{email_hash}` / `ip` | Minutes | Prevents email bombing and brute-force code guessing. |
 | Idempotency fast path | `idem:{key}` | Hours | Database record is authoritative. |
 
 Principles: cache-aside by default; **correctness must survive a full Redis flush** (this is a test); protect against stampedes with singleflight and jittered TTLs; use CDN or object-storage caching for images and static assets.
@@ -418,13 +419,13 @@ Principles: cache-aside by default; **correctness must survive a full Redis flus
 ## 9. Service specifications (summary)
 
 ### 9.1 `core`
-- Endpoints: auth (OTP/Google), users, organizations, memberships, follows, events (CRUD, lifecycle), categories and tags, public profiles.
-- Issues short-lived JWT access tokens and refresh tokens; publishes a JWKS endpoint for other services.
-- Emits `event.*`, `organization.created`, `user.created`, `follow.created`.
-- Owns the event lifecycle state machine and the first-time-organizer approval flow.
+- Endpoints: auth (email login codes / Google), users, organizations (including public home page stats and paid verification), memberships, invitations, follows, events (CRUD, immediate publish lifecycle, post-publish moderation), categories and tags, public profiles.
+- Issues short-lived JWT access tokens and rotating refresh cookies; exposes an internal-only `/.well-known/jwks.json` endpoint for other services.
+- Emits `event.*`, `organization.*` (including `organization.member_changed` and `organization.verification_changed`), `user.*`, and `follow.*`.
+- Sends secret-bearing emails (login codes, team invitations) directly via the shared mailer (`net/smtp`), never via RabbitMQ.
 
 ### 9.2 `ticketing`
-- Endpoints: ticket types, orders, tickets, check-in (single and batch), manifest download for offline mode, refund requests.
+- Endpoints: ticket types, registration settings & questions, registrations (open, approval, waitlist), orders, tickets, check-in (single, batch, offline manifest, `/v1/checkin/keys`), refund requests, certificates, and verified reviews (`P3`).
 - Signs ticket QR payloads (Ed25519): `ticket_id`, `event_id`, version, signature. Scanners verify authenticity offline with the public key; the downloaded manifest adds cancelled/refunded status.
 - Runs the hold sweeper and saga state machine; consumes `payment.*` and `event.*` events.
 - Offline sync endpoint accepts batches `{device_id, scans[]}` and applies them idempotently.
@@ -436,7 +437,7 @@ Principles: cache-aside by default; **correctness must survive a full Redis flus
 
 ### 9.4 `notification`
 - Consumes events, resolves user preferences and channel, renders templates (language-aware), sends with provider rate limits, retries, and records delivery attempts.
-- Channels: email, one messaging channel (SMS or Telegram, per Phase 0), web push.
+- Channels: email (baseline), optional Telegram bot, web push.
 - Deduplicates notifications per `(user, template, subject)` within a window.
 
 ### 9.5 `discovery`
@@ -467,7 +468,7 @@ Principles: cache-aside by default; **correctness must survive a full Redis flus
 - Organization-scoped authorization checks enforced server-side on every request.
 - Signed, unique QR payloads; duplicate-scan detection; screenshot sharing is a known risk, mitigated by scan-once semantics and optional per-ticket attendee name checks.
 - Webhook signature verification, replay protection, and provider-API confirmation.
-- Rate limiting at the gateway (coarse) and per route in Redis; OTP abuse protection.
+- Rate limiting at the gateway (coarse) and per route in Redis; login-code abuse protection.
 - Input validation and parameterized queries; dependency and image scanning in CI.
 - PII minimization; logs must never contain tokens, OTPs, or payment secrets.
 - Audit log for admin actions, refunds, payouts, and role changes.
@@ -579,7 +580,7 @@ Honesty rule: describe only what you measured. Avoid claims such as "handles mil
 
 **Open decisions**
 1. Payment provider (blocked on Phase 0 verification).
-2. Messaging channel for notifications (SMS vs Telegram).
+2. Optional Telegram bot channel alongside email (SMS dropped).
 3. REST vs gRPC internally, if the cut order is triggered.
 4. Hosting target for the optional live demo.
 5. Exact SLO targets (set after baseline load tests).

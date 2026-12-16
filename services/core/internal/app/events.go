@@ -3,10 +3,10 @@ package app
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"time"
+
+	"github.com/google/uuid"
 )
 
 // SkeletonPingEvent represents the temporary P0.9 event saved to core's transactional outbox.
@@ -32,12 +32,13 @@ func NewEmitPingEventUseCase(outbox OutboxPort) *EmitPingEventUseCase {
 	return &EmitPingEventUseCase{outbox: outbox}
 }
 
-// Emit generates a unique event ID and records skeleton.ping in the transactional outbox.
+// Emit generates a time-ordered UUIDv7 event ID and records skeleton.ping in the transactional outbox.
 func (uc *EmitPingEventUseCase) Emit(ctx context.Context, correlationID string) (string, error) {
-	id, err := newUUIDv4()
+	u, err := uuid.NewV7()
 	if err != nil {
 		return "", fmt.Errorf("generate event id: %w", err)
 	}
+	id := u.String()
 	if correlationID == "" {
 		correlationID = id
 	}
@@ -61,14 +62,4 @@ func (uc *EmitPingEventUseCase) Emit(ctx context.Context, correlationID string) 
 		return "", err
 	}
 	return id, nil
-}
-
-func newUUIDv4() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return fmt.Sprintf("00000000-0000-4000-8000-%012x", time.Now().UnixNano()&0xffffffffffff), nil
-	}
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
 }

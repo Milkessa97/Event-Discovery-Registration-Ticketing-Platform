@@ -39,6 +39,8 @@ seed:
 gen:
 	buf generate
 	oapi-codegen --config contracts/openapi/skeleton/oapi-codegen.yaml contracts/openapi/skeleton/v1.yaml
+	sqlc generate -f services/core/sqlc.yaml
+	sqlc generate -f services/ticketing/sqlc.yaml
 
 lint:
 ifeq ($(strip $(GO_FILES)),)
@@ -57,9 +59,11 @@ endif
 
 validate-contracts:
 	buf lint
+	sqlc compile -f services/core/sqlc.yaml
+	sqlc compile -f services/ticketing/sqlc.yaml
 
 check-gen: gen
-	git diff --exit-code gen/
+	git diff --exit-code gen/ services/core/internal/adapters/postgres/sqlcdb/ services/ticketing/internal/adapters/postgres/sqlcdb/
 
 check: lint test validate-contracts check-gen
 	@echo "make check passed"

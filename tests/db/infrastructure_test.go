@@ -2,7 +2,6 @@ package db_test
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
@@ -128,16 +128,12 @@ func listPublicTables(t *testing.T, ctx context.Context, env dbEnv, svc string) 
 	return tables
 }
 
-// newUUID generates an RFC 4122 v4 UUID using stdlib crypto/rand so P0.5 tests
-// don't pull in an external UUID dependency before the UUIDv7 ADR in P0.10.
+// newUUID generates a time-ordered UUIDv7 per ADR-0010.
 func newUUID(t *testing.T) string {
 	t.Helper()
-	var b [16]byte
-	_, err := rand.Read(b[:])
+	id, err := uuid.NewV7()
 	require.NoError(t, err)
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+	return id.String()
 }
 
 func TestDatabaseFoundation(t *testing.T) {

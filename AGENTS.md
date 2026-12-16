@@ -84,6 +84,7 @@ The task protocol is in the Guardrails section at the top. In addition:
 - Publish with publisher confirms and persistent messages; mark outbox rows sent only after confirmation.
 - Consume with manual acknowledgements, sent only after the handler's transaction commits; set a bounded prefetch.
 - Business code never uses the RabbitMQ client directly; publishing and consuming go through the interface in `/libs/events` so the broker can be swapped later.
+- Secrets (login codes, invitation tokens) and contact details never travel through RabbitMQ events; `core` sends secret-bearing emails directly through the shared mailer (`net/smtp`), while `notification` consumes events and looks up contacts over internal gRPC.
 
 **Payments**
 - **Never issue a ticket from a browser redirect.** Tickets are issued only after server-side payment verification and webhook signature validation.
@@ -191,7 +192,7 @@ Each phase lists **goal**, **build**, **watch out for**, and **done when**. Do n
 ### P1: Core and ticketing (free flow)
 **Goal:** a real event can be created, registered for, ticketed, and checked in.
 **Build:**
-- `core`: auth (OTP and Google; fake OTP provider in dev), users, organizations (auto-created on first event), memberships (`owner`, `staff`, `checkin`), events with lifecycle states, custom slugs, categories and tags, follows, first-time organizer approval, outbox events.
+- `core`: auth (6-digit email login codes and Google; Mailpit/fake mailer in dev), users, organizations (auto-created on first event), memberships (`owner`, `staff`, `checkin`) and email invitations, follows, events with lifecycle states (`draft -> published -> closed -> completed`, or `cancelled`), custom slugs, categories and tags, post-publish admin takedown, outbox events.
 - `ticketing`: ticket types, registration questions, registration modes (open, approval), approval queue, free registration, inventory holds, tickets with signed QR, check-in (single, batch, offline manifest), attendee list and CSV export, local read model of events.
 - Minimal `web` UI for exactly four things: create event, register, view ticket QR, scan and check in. Everything else can be API docs or simple admin pages.
 
@@ -219,7 +220,7 @@ Each phase lists **goal**, **build**, **watch out for**, and **done when**. Do n
 
 ### P4: Notifications
 **Goal:** reliable asynchronous delivery that never blocks checkout.
-**Build:** `notification` service consuming events; channel(s) per the owner's decision (Telegram bot or SMS, plus email and web push); templates ready for multiple languages; user preferences and unsubscribe; reminders; retries with backoff; DLQ and replay tool; wire up waitlist promotion and ticket delivery.
+**Build:** `notification` service consuming events; channel(s) per the owner's decision (email baseline plus optional Telegram bot and web push); templates ready for multiple languages; user preferences and unsubscribe; reminders; retries with backoff; DLQ and replay tool; wire up waitlist promotion and ticket delivery.
 **Watch out for:** duplicate sends on redelivery (dedupe per user, template, and subject); provider rate limits; PII in logs; never calling notification code from the checkout path.
 **Done when:** tickets arrive asynchronously; stopping the service does not affect checkout; DLQ messages can be replayed.
 
@@ -265,13 +266,13 @@ These are mandatory automated tests, run against a real Postgres (testcontainers
 
 ### `core` (Go)
 **Main point:** the source of truth for who people are and which events exist.
-**Owns:** users, auth, organizations, memberships, follows, events, lifecycle, categories, public profiles.
-**Focus:** organization-scoped authorization, the event lifecycle state machine, JWT and JWKS issuance, clean `event.*` events through the outbox.
-**Does not:** handle tickets, money, or notifications.
+**Owns:** users, auth (email login codes, Google), organizations, memberships, invitations, follows, events, lifecycle, categories, public profiles.
+**Focus:** organization-scoped authorization, the event lifecycle state machine, JWT and JWKS issuance, sending secret-bearing emails (login codes, invitations) via the shared mailer, clean `event.*` and `organization.*` events through the outbox.
+**Does not:** handle tickets or money, or publish secrets/contact details to RabbitMQ.
 
 ### `ticketing` (Go)
 **Main point:** correctness of seats, registrations, tickets, and check-in.
-**Owns:** ticket types, registration questions and answers, holds, orders, tickets, check-ins, refunds (business side), waitlist, certificates.
+**Owns:** ticket types, registration questions and answers, holds, orders, tickets, check-ins, refunds (business side), waitlist, certificates, verified reviews (P3).
 **Focus:** atomic inventory, the checkout saga, signed QR and offline check-in, idempotent handling of `payment.*` events.
 **Does not:** talk to the payment provider directly or send notifications.
 
@@ -318,7 +319,7 @@ These are mandatory automated tests, run against a real Postgres (testcontainers
 ## 10. Open decisions (ask, do not assume)
 
 1. Payment provider (blocked on eligibility verification; build against the adapter and simulator).
-2. Messaging channel: Telegram bot or SMS.
+2. Messaging channel: Telegram bot (optional alongside email).
 3. Launch languages beyond English.
 4. Platform fee and who pays it.
 5. Exact SLO targets (set after baseline load tests).

@@ -32,6 +32,7 @@ jobs:
           curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$BIN_DIR" v2.15.0
           curl -sSfL https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Linux-x86_64 -o "$BIN_DIR/buf"
           chmod +x "$BIN_DIR/buf"
+          curl -sSfL https://github.com/sqlc-dev/sqlc/releases/download/v1.31.1/sqlc_1.31.1_linux_amd64.tar.gz | tar -xz -C "$BIN_DIR" sqlc
           go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
           go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
           go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
