@@ -1,0 +1,5 @@
+package: corev1
+output: gen/openapi/core/v1/core.gen.go
+generate:
+  gin-server: true
+  models: true

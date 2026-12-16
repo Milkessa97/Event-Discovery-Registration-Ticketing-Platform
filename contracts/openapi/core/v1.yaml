@@ -1,0 +1,368 @@
+openapi: "3.0.3"
+info:
+  title: Event Platform Core API
+  version: "1.0.0"
+  description: Identity, authentication, JWKS, user profiles, organizations, and events API (P1.1 auth and profile slice).
+paths:
+  /v1/auth/login-codes:
+    post:
+      operationId: requestLoginCode
+      summary: Send a 6-digit login code by email (uniform response whether or not the email exists)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestLoginCodeRequest"
+      responses:
+        "202":
+          description: Request accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginCodeSentResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/auth/login-codes/verify:
+    post:
+      operationId: verifyLoginCode
+      summary: Exchange a 6-digit email login code for an access token and HttpOnly refresh cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyLoginCodeRequest"
+      responses:
+        "200":
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Invalid or expired code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/auth/google:
+    post:
+      operationId: signInWithGoogle
+      summary: Verify a Google ID token and issue an access token and HttpOnly refresh cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleSignInRequest"
+      responses:
+        "200":
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Invalid Google ID token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/auth/refresh:
+    post:
+      operationId: refreshAuthSession
+      summary: Rotate refresh token cookie and return a fresh access token
+      responses:
+        "200":
+          description: Rotated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponse"
+        "401":
+          description: Missing, expired, or revoked refresh token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/auth/logout:
+    post:
+      operationId: logoutAuthSession
+      summary: Revoke the active refresh token and clear its cookie
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Logged out
+        "401":
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /.well-known/jwks.json:
+    get:
+      operationId: getJWKS
+      summary: Internal Ed25519 JSON Web Key Set for service-side JWT verification (never exposed via gateway)
+      responses:
+        "200":
+          description: JSON Web Key Set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JWKSResponse"
+
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: Return the authenticated user's profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+    patch:
+      operationId: updateMe
+      summary: Update the authenticated user's profile fields
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeRequest"
+      responses:
+        "200":
+          description: Updated user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    RequestLoginCodeRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    LoginCodeSentResponse:
+      type: object
+      required: [status, expires_in_seconds]
+      properties:
+        status:
+          type: string
+          example: sent
+        expires_in_seconds:
+          type: integer
+          example: 600
+
+    VerifyLoginCodeRequest:
+      type: object
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+
+    GoogleSignInRequest:
+      type: object
+      required: [id_token]
+      properties:
+        id_token:
+          type: string
+          minLength: 1
+
+    AuthSessionResponse:
+      type: object
+      required: [access_token, token_type, expires_in_seconds, user]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: Bearer
+        expires_in_seconds:
+          type: integer
+          example: 900
+        user:
+          $ref: "#/components/schemas/UserProfile"
+
+    UserProfile:
+      type: object
+      required: [id, email, name, language, is_admin, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        city:
+          type: string
+          nullable: true
+        language:
+          type: string
+          example: en
+        phone:
+          type: string
+          nullable: true
+        is_admin:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UpdateMeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        language:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+
+    JWK:
+      type: object
+      required: [kty, crv, x, kid, use, alg]
+      properties:
+        kty:
+          type: string
+          example: OKP
+        crv:
+          type: string
+          example: Ed25519
+        x:
+          type: string
+        kid:
+          type: string
+        use:
+          type: string
+          example: sig
+        alg:
+          type: string
+          example: EdDSA
+
+    JWKSResponse:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: "#/components/schemas/JWK"
+
+    ProblemError:
+      type: object
+      required: [type, title, status, detail, correlation_id]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        correlation_id:
+          type: string

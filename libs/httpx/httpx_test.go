@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -107,4 +109,27 @@ func TestRecovery_ReturnsProblemError(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &problem))
 	require.Equal(t, "internal_error", problem.Type)
 	require.Equal(t, "panic-1", problem.CorrelationID)
+}
+
+func TestMaxBodyBytes_RejectsOversizedBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(httpx.MaxBodyBytes(16))
+	r.POST("/limit", func(c *gin.Context) {
+		_, err := io.ReadAll(c.Request.Body)
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			c.Status(http.StatusRequestEntityTooLarge)
+			return
+		}
+		c.Status(http.StatusOK)
+	})
+
+	wOK := httptest.NewRecorder()
+	r.ServeHTTP(wOK, httptest.NewRequest(http.MethodPost, "/limit", strings.NewReader("short")))
+	require.Equal(t, http.StatusOK, wOK.Code)
+
+	wTooBig := httptest.NewRecorder()
+	r.ServeHTTP(wTooBig, httptest.NewRequest(http.MethodPost, "/limit", strings.NewReader(strings.Repeat("x", 64))))
+	require.Equal(t, http.StatusRequestEntityTooLarge, wTooBig.Code)
 }

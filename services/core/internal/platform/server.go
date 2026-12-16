@@ -12,14 +12,21 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	corev1 "event-platform/gen/openapi/core/v1"
 	openapiv1 "event-platform/gen/openapi/skeleton/v1"
+	"event-platform/libs/authn"
 	"event-platform/libs/config"
 	"event-platform/libs/httpx"
+	libsratelimit "event-platform/libs/ratelimit"
+	authadapter "event-platform/services/core/internal/adapters/auth"
 	httpv1 "event-platform/services/core/internal/adapters/http/v1"
+	"event-platform/services/core/internal/adapters/mailer"
 	"event-platform/services/core/internal/adapters/postgres"
+	coreratelimit "event-platform/services/core/internal/adapters/ratelimit"
 	"event-platform/services/core/internal/adapters/ticketing"
 	"event-platform/services/core/internal/app"
 )
@@ -27,6 +34,9 @@ import (
 // Run starts core's HTTP server until ctx is cancelled.
 func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) error {
 	if err := cfg.RequireDB(); err != nil {
+		return err
+	}
+	if err := cfg.ValidateCoreAuthSecurity(); err != nil {
 		return err
 	}
 	if cfg.TicketingGRPCAddr == "" {
@@ -48,9 +58,13 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
+	if err := router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		return fmt.Errorf("configure trusted proxies: %w", err)
+	}
 	router.Use(httpx.CorrelationID())
 	router.Use(httpx.Recovery(logger))
 	router.Use(httpx.RequestLogger(logger))
+	router.Use(httpx.MaxBodyBytes(1 << 20))
 	router.GET("/healthz", httpx.Healthz())
 	router.GET("/readyz", httpx.Readyz(func(checkCtx context.Context) error {
 		return pool.Ping(checkCtx)
@@ -59,6 +73,40 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 	pingUC := app.NewPingUseCase(ticketing.NewClient(grpcConn))
 	emitUC := app.NewEmitPingEventUseCase(postgres.NewOutboxStore(pool))
 	openapiv1.RegisterHandlers(router, httpv1.NewPingHandler(pingUC, emitUC, logger))
+
+	tokenSvc, err := authadapter.NewEdDSATokenService(cfg.AppEnv, cfg.JWTKeyID, cfg.JWTPrivateKeyB64, authadapter.DefaultAccessTokenTTL)
+	if err != nil {
+		return fmt.Errorf("init token service: %w", err)
+	}
+
+	var limiter app.RateLimiter
+	if cfg.RedisAddr != "" {
+		redisClient := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr})
+		defer func() { _ = redisClient.Close() }()
+		limiter = coreratelimit.NewRedisAdapter(libsratelimit.NewRedisLimiter(redisClient))
+	}
+
+	authStore := postgres.NewAuthStore(pool)
+	smtpMailer := mailer.NewSMTPMailer(mailer.SMTPConfig{
+		Host: cfg.SMTPHost,
+		Port: cfg.SMTPPort,
+		User: cfg.SMTPUser,
+		Pass: cfg.SMTPPass,
+		From: cfg.SMTPFrom,
+	})
+	googleVerifier := authadapter.NewGoogleOIDCVerifier(cfg.GoogleClientID)
+	authUC := app.NewAuthUseCase(authStore, authStore, smtpMailer, googleVerifier, tokenSvc, limiter, app.AuthConfig{
+		SecretPepper: cfg.AuthSecretPepper,
+		Logger:       logger,
+	})
+
+	localVerifier := authn.NewStaticVerifier(authn.DefaultIssuer, authn.DefaultAudience, tokenSvc.PublicKeys())
+	authHandler := httpv1.NewAuthHandler(authUC, logger, cfg.CookieSecure, cfg.AllowedOrigins)
+	corev1.RegisterHandlersWithOptions(router, authHandler, corev1.GinServerOptions{
+		Middlewares: []corev1.MiddlewareFunc{
+			corev1.MiddlewareFunc(authn.OptionalAuth(localVerifier)),
+		},
+	})
 
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,

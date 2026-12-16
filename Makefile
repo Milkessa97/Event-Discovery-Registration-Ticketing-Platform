@@ -39,6 +39,7 @@ seed:
 gen:
 	buf generate
 	oapi-codegen --config contracts/openapi/skeleton/oapi-codegen.yaml contracts/openapi/skeleton/v1.yaml
+	oapi-codegen --config contracts/openapi/core/oapi-codegen.yaml contracts/openapi/core/v1.yaml
 	sqlc generate -f services/core/sqlc.yaml
 	sqlc generate -f services/ticketing/sqlc.yaml
 

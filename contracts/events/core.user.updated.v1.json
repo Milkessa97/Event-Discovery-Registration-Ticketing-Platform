@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/core.user.updated.v1.json",
+  "title": "core.user.updated.v1",
+  "description": "Emitted when a user updates public profile metadata in core. Contact details never travel in broker events.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "source",
+    "time",
+    "subject",
+    "schema_version",
+    "correlation_id",
+    "data"
+  ],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "core.user.updated" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": ["user_id", "display_name", "language", "updated_at"],
+      "properties": {
+        "user_id": { "type": "string", "format": "uuid" },
+        "display_name": { "type": "string" },
+        "city": { "type": ["string", "null"] },
+        "language": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -107,6 +107,17 @@ func Readyz(check func(ctx context.Context) error) gin.HandlerFunc {
 	}
 }
 
+// MaxBodyBytes wraps request bodies with http.MaxBytesReader so oversized payloads fail early
+// rather than exhausting server memory during JSON decoding.
+func MaxBodyBytes(maxBytes int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request != nil && c.Request.Body != nil && maxBytes > 0 {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
+		}
+		c.Next()
+	}
+}
+
 // newCorrelationID generates a time-ordered UUIDv7 per ADR-0010.
 func newCorrelationID() string {
 	id, err := uuid.NewV7()

@@ -85,16 +85,29 @@ services:
       dockerfile: services/core/Dockerfile
     environment:
       SERVICE_NAME: core
+      APP_ENV: ${APP_ENV:-local}
       HTTP_ADDR: ":8080"
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DB_URL: postgres://core_svc:${DB_PASSWORD_CORE:-core_dev_password}@postgres:5432/core?sslmode=disable
+      REDIS_ADDR: redis:6379
       TICKETING_GRPC_ADDR: ticketing:9090
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-no-reply@events.local}
+      AUTH_SECRET_PEPPER: ${AUTH_SECRET_PEPPER:-dev-only-insecure-pepper-change-in-prod}
+      JWT_KEY_ID: ${JWT_KEY_ID:-core-ed25519-1}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://127.0.0.1:8080}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32,::1/128,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
     # Internal-only (:8080); external traffic enters through nginx on GATEWAY_PORT (8080).
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
       ticketing:
         condition: service_healthy

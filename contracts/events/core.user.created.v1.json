@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/core.user.created.v1.json",
+  "title": "core.user.created.v1",
+  "description": "Emitted when a new user account is created in core. Contains non-PII display metadata only; contact details stay in core.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "source",
+    "time",
+    "subject",
+    "schema_version",
+    "correlation_id",
+    "data"
+  ],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "core.user.created" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": ["user_id", "display_name", "language", "created_at"],
+      "properties": {
+        "user_id": { "type": "string", "format": "uuid" },
+        "display_name": { "type": "string" },
+        "language": { "type": "string", "minLength": 2, "maxLength": 10 },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

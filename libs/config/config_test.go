@@ -44,3 +44,42 @@ func TestRequireDB_And_RequireRabbitMQ_EmptyFail(t *testing.T) {
 	require.Error(t, cfg.RequireDB())
 	require.Error(t, cfg.RequireRabbitMQ())
 }
+
+func TestValidateCoreAuthSecurity(t *testing.T) {
+	// Local allows dev fallbacks.
+	t.Setenv("APP_ENV", "local")
+	t.Setenv("AUTH_SECRET_PEPPER", "")
+	t.Setenv("JWT_PRIVATE_KEY_B64", "")
+	t.Setenv("COOKIE_SECURE", "")
+	localCfg, err := config.Load("core")
+	require.NoError(t, err)
+	require.NoError(t, localCfg.ValidateCoreAuthSecurity())
+	require.False(t, localCfg.CookieSecure)
+
+	// Non-local must reject missing/dev pepper and missing JWT key.
+	t.Setenv("APP_ENV", "production")
+	prodBad, err := config.Load("core")
+	require.NoError(t, err)
+	require.True(t, prodBad.CookieSecure, "COOKIE_SECURE must default true outside local")
+	require.Error(t, prodBad.ValidateCoreAuthSecurity())
+
+	// Non-local rejects short pepper even with JWT key set.
+	t.Setenv("AUTH_SECRET_PEPPER", "too-short")
+	t.Setenv("JWT_PRIVATE_KEY_B64", "fake-b64")
+	prodShortPepper, err := config.Load("core")
+	require.NoError(t, err)
+	require.Error(t, prodShortPepper.ValidateCoreAuthSecurity())
+
+	// Non-local rejects COOKIE_SECURE=false.
+	t.Setenv("AUTH_SECRET_PEPPER", "0123456789abcdef0123456789abcdef")
+	t.Setenv("COOKIE_SECURE", "false")
+	prodInsecureCookie, err := config.Load("core")
+	require.NoError(t, err)
+	require.Error(t, prodInsecureCookie.ValidateCoreAuthSecurity())
+
+	// Valid production config passes.
+	t.Setenv("COOKIE_SECURE", "true")
+	prodOK, err := config.Load("core")
+	require.NoError(t, err)
+	require.NoError(t, prodOK.ValidateCoreAuthSecurity())
+}
