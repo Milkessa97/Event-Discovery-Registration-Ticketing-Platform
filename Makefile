@@ -10,7 +10,7 @@ help:
 	@echo "Targets: up, down, logs, reset, migrate, migrate-down, seed, gen, lint, test, check"
 
 up:
-	$(COMPOSE) up -d
+	$(COMPOSE) up -d --build
 
 down:
 	$(COMPOSE) down

@@ -46,6 +46,52 @@ services:
       timeout: 3s
       retries: 10
 
+  ticketing:
+    build:
+      context: ../..
+      dockerfile: services/ticketing/Dockerfile
+    environment:
+      SERVICE_NAME: ticketing
+      HTTP_ADDR: ":8080"
+      GRPC_ADDR: ":9090"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_URL: postgres://ticketing_svc:${DB_PASSWORD_TICKETING:-ticketing_dev_password}@postgres:5432/ticketing?sslmode=disable
+    # Exposed temporarily in P0.7 for direct /readyz checks; internal gRPC (:9090) stays private to Docker network.
+    ports:
+      - "127.0.0.1:8082:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  core:
+    build:
+      context: ../..
+      dockerfile: services/core/Dockerfile
+    environment:
+      SERVICE_NAME: core
+      HTTP_ADDR: ":8080"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_URL: postgres://core_svc:${DB_PASSWORD_CORE:-core_dev_password}@postgres:5432/core?sslmode=disable
+      TICKETING_GRPC_ADDR: ticketing:9090
+    # Exposed temporarily on 8081 in P0.7; NGINX gateway will sit on GATEWAY_PORT (8080) in P0.8.
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ticketing:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   pgdata: {}
   rabbitmqdata: {}

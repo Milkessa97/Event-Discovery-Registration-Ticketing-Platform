@@ -1,0 +1,87 @@
+// Package platform wires core's database pool, gRPC client to ticketing, HTTP router,
+// and graceful SIGTERM/SIGINT shutdown.
+package platform
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+
+	openapiv1 "event-platform/gen/openapi/skeleton/v1"
+	"event-platform/libs/config"
+	"event-platform/libs/httpx"
+	httpv1 "event-platform/services/core/internal/adapters/http/v1"
+	"event-platform/services/core/internal/adapters/ticketing"
+	"event-platform/services/core/internal/app"
+)
+
+// Run starts core's HTTP server until ctx is cancelled.
+func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) error {
+	if err := cfg.RequireDB(); err != nil {
+		return err
+	}
+	if cfg.TicketingGRPCAddr == "" {
+		return fmt.Errorf("TICKETING_GRPC_ADDR is required for service %s", cfg.ServiceName)
+	}
+
+	pool, err := pgxpool.New(ctx, cfg.DBURL)
+	if err != nil {
+		return fmt.Errorf("create postgres pool: %w", err)
+	}
+	defer pool.Close()
+
+	// Internal Compose/Kubernetes traffic is plain gRPC inside the cluster network; TLS is added at ingress/mesh if needed.
+	grpcConn, err := grpc.NewClient(cfg.TicketingGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("create ticketing gRPC client: %w", err)
+	}
+	defer func() { _ = grpcConn.Close() }()
+
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	router.Use(httpx.CorrelationID())
+	router.Use(httpx.Recovery(logger))
+	router.Use(httpx.RequestLogger(logger))
+	router.GET("/healthz", httpx.Healthz())
+	router.GET("/readyz", httpx.Readyz(func(checkCtx context.Context) error {
+		return pool.Ping(checkCtx)
+	}))
+
+	pingUC := app.NewPingUseCase(ticketing.NewClient(grpcConn))
+	openapiv1.RegisterHandlers(router, httpv1.NewPingHandler(pingUC, logger))
+
+	httpSrv := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		logger.Info("http server listening", slog.String("addr", cfg.HTTPAddr))
+		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- fmt.Errorf("http server: %w", err)
+		}
+	}()
+
+	select {
+	case <-ctx.Done():
+		logger.Info("shutting down core server")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("http shutdown: %w", err)
+		}
+		return nil
+	case err := <-errCh:
+		return err
+	}
+}
