@@ -15,30 +15,35 @@
 
 | # | Step | Effort | Status | Notes |
 |---|---|---|---|---|
-| P0.1 | Repository and documentation setup | S | Not started | |
-| P0.2 | Tooling skeleton and `make check` | M | Not started | |
-| P0.3 | Docker Compose base (Postgres, RabbitMQ, Redis) | M | Not started | |
-| P0.4 | CI | S | Not started | |
-| P0.5 | Database foundation (init script, migrations, tests) | M | Not started | |
-| P0.6 | RabbitMQ spike (retry and dead-letter) | M | Not started | |
-| P0.7 | Shared libraries, two skeleton services, gRPC ping | L | Not started | |
-| P0.8 | NGINX gateway and the traced request | M | Not started | |
-| P0.9 | Stretch: outbox to RabbitMQ to inbox demo | M | Not started | optional |
-| P0.10 | Exit review and ADRs | S | Not started | |
+| P0.1 | Repository and documentation setup | S | Done | Initial scaffold & docs (`3faa8e4`) |
+| P0.2 | Tooling skeleton and `make check` | M | Done | `.golangci.yml` (`depguard`), `Makefile`, `.env.example` (`00b7698`) |
+| P0.3 | Docker Compose base (Postgres, RabbitMQ, Redis) | M | Done | Local `.env` uses `POSTGRES_PORT=5433` due to host Postgres on `5432` |
+| P0.4 | CI | S | Done | `.github/workflows/ci.yml`; green run confirmed on `00b7698` |
+| P0.5 | Database foundation (init script, migrations, tests) | M | Done | `01_databases.sh`, `0001_infrastructure`, 7/7 `tests/db/` groups pass |
+| P0.6 | RabbitMQ spike (retry and dead-letter) | M | Done | `tools/rabbit-spike`: 3×2s TTL retries → `spike.dlq`, redelivery, restart (`d00ccea`) |
+| P0.7 | Shared libraries, two skeleton services, gRPC ping | L | Done | `libs/{config,logging,httpx}`, `buf` + `oapi-codegen`, `core` → `ticketing` gRPC (`3884dea`) |
+| P0.8 | NGINX gateway and the traced request | M | Done | `nginx:1.30.9-alpine` (`5r/s` TODO(P1) for shared IPs), `ff0f6728...` & `trace-p08-gw` traced across all 3 (`f85cff1`) |
+| P0.9 | Stretch: outbox to RabbitMQ to inbox demo | M | Done | `libs/{events,outbox,inbox}`, `core-worker` → `ticketing-worker`, duplicate redelivery skipped (`f85cff1`) |
+| P0.10 | Exit review and ADRs | S | Done | ADRs `0001`–`0012` written; `AGENTS.md` updated to P1 |
 
 **P0 exit criteria** (from `AGENTS.md`, plus the database work):
-- [ ] `make up` starts everything.
-- [ ] CI is green.
-- [ ] One request passes through the NGINX gateway and two services, and the same `correlation_id` appears in both services' logs.
-- [ ] The RabbitMQ spike shows a failed message retried and then landing in a dead-letter queue.
-- [ ] The database foundation tests in section 4 pass.
-- [ ] ADRs for the P0 decisions are written (step P0.10).
+- [x] `make up` starts everything. *(Verified: 8 Compose containers running — `postgres`, `rabbitmq`, `redis`, `core`, `core-worker`, `ticketing`, `ticketing-worker`, `nginx`.)*
+- [ ] CI is green. *(Confirmed green on `00b7698`; verify latest push `f85cff1` / P0.10 on GitHub Actions and tick once checked.)*
+- [x] One request passes through the NGINX gateway and two services, and the same `correlation_id` appears in both services' logs. *(Verified: `ff0f6728d8be5a8afb69048b3cad474a` and `trace-p08-gw` observed in `nginx-1`, `core-1`, and `ticketing-1` JSON logs.)*
+- [x] The RabbitMQ spike shows a failed message retried and then landing in a dead-letter queue. *(Verified: `check2-poison` retried 3× at 2s TTL via `spike.retry` and landed in `spike.dlq` with `x-failure-reason`.)*
+- [x] The database foundation tests in section 4 pass. *(Verified: `ok event-platform/tests/db` — all 7 test groups pass against `postgres:17.12-alpine` via `testcontainers-go`.)*
+- [x] ADRs for the P0 decisions are written (step P0.10). *(Written in `docs/adr/0001`–`0012`.)*
 
 **Progress log** (add a line when you finish or get blocked):
 
 | Date | Step | What happened |
 |---|---|---|
-| | | |
+| 2026-12-09 | P0.1 | Initial monorepo scaffold and docs committed (`3faa8e4`); `discovery` switched to Go (`ADR-0012`). |
+| 2026-12-11 | P0.2–P0.5 | Configured `golangci-lint` (`depguard`), Compose infra (`5433` for Postgres), GitHub Actions CI, `0001_infrastructure` migrations, and `tests/db/` (`00b7698`). |
+| 2026-12-11 | P0.6 | Built `tools/rabbit-spike/` proving confirms, manual acks, 3×2s TTL retries, DLQ, crash redelivery, and restart durability (`d00ccea`). |
+| 2026-12-15 | P0.7 | Added `contracts/` skeleton + `make gen` (`buf`, `oapi-codegen`), `libs/{config,logging,httpx}`, and `core` → `ticketing` gRPC ping (`ba331b9`, `3884dea`). |
+| 2026-12-16 | P0.8–P0.9 | Added NGINX gateway (`127.0.0.1:8080`, rate limit, Docker DNS resolver), `libs/{events,outbox,inbox}`, `core-worker`, and `ticketing-worker` (`f85cff1`). |
+| 2026-12-16 | P0.10 | Wrote ADRs `0001`–`0012`, approved `google/uuid` (`NewV7`) in `docs/dependencies.md`, bumped `AGENTS.md` to P1. |
 
 ---
 

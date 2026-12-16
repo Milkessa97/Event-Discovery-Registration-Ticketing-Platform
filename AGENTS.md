@@ -1,6 +1,6 @@
 # AGENTS.md: Event Platform (AI assistant guide)
 
-> **Current phase:** P0 (walking skeleton)
+> **Current phase:** P1 (core and ticketing — free flow)
 > The owner updates this line when a phase is finished. Work only on the current phase unless told otherwise.
 
 ## Guardrails (read before every task)

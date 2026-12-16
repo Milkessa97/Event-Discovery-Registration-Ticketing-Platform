@@ -1,4 +1,4 @@
-# ADR-006: Build the `discovery` service in Go
+# ADR-0012: Build the `discovery` service in Go
 
 **Date:** 2026-12-09
 **Status:** Accepted

@@ -95,7 +95,7 @@ flowchart LR
 | `ticketing` | Ticket types, inventory, holds, orders, tickets, QR signing, check-in, offline sync, refunds (business side) | Go | Strongest consistency requirements; hot path during sales spikes; needs to scale and be tuned independently. |
 | `payment` | Provider adapter, payment initiation, webhook ingestion and verification, payment state machine, fees, payables, payouts record, reconciliation | Go | Isolates provider integration, secrets, and webhook endpoints; narrow, security-sensitive surface; independent release cadence. |
 | `notification` | Consumes events; sends email, SMS, Telegram, web push; preferences, templates, retries, rate limits | Go | Asynchronous, bursty, constrained by third-party limits; failures must never block checkout. |
-| `discovery` | Feed ranking (rules v1), search, user affinity features, interaction-event ingestion, A/B assignment | Go | Read-heavy; different scaling profile; rules v1 needs SQL, Redis, and singleflight without duplicating `libs/`; ML is deferred behind contracts (ADR-006). |
+| `discovery` | Feed ranking (rules v1), search, user affinity features, interaction-event ingestion, A/B assignment | Go | Read-heavy; different scaling profile; rules v1 needs SQL, Redis, and singleflight without duplicating `libs/`; ML is deferred behind contracts (ADR-0012). |
 
 **ADR-002:** *Merge identity and catalog into `core`.* Splitting them would create synchronous coupling on almost every request with no independent scaling benefit.
 **ADR-003:** *Do not create a separate "orders" or "inventory" service.* Orders, holds, and inventory must change in one local transaction; splitting them would force a distributed transaction on the most critical path.
