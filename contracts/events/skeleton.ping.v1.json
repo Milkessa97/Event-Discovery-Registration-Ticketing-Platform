@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/skeleton.ping.v1.json",
+  "title": "skeleton.ping.v1",
+  "description": "Temporary P0 walking-skeleton event used to verify outbox -> RabbitMQ -> inbox flow. Deleted in P1.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "source",
+    "time",
+    "subject",
+    "schema_version",
+    "correlation_id",
+    "data"
+  ],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "skeleton.ping" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": ["message"],
+      "properties": {
+        "message": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

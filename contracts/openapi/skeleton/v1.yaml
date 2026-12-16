@@ -21,6 +21,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProblemError"
+  /v1/skeleton/events:
+    post:
+      operationId: postSkeletonEvents
+      summary: Write a skeleton.ping event to core outbox_events (temporary P0.9 demo)
+      responses:
+        "202":
+          description: Event recorded in transactional outbox
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkeletonEventAccepted"
+        "500":
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
 components:
   schemas:
     SkeletonPingResponse:
@@ -42,6 +59,16 @@ components:
         timestamp:
           type: string
           format: date-time
+    SkeletonEventAccepted:
+      type: object
+      required:
+        - event_id
+        - correlation_id
+      properties:
+        event_id:
+          type: string
+        correlation_id:
+          type: string
     ProblemError:
       type: object
       required:

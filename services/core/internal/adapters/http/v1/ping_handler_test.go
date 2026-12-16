@@ -28,7 +28,20 @@ func (s stubPingPort) Ping(ctx context.Context) (app.DownstreamPing, error) {
 	return s.fn(ctx)
 }
 
-func newTestRouter(port app.PingPort) (*gin.Engine, *bytes.Buffer) {
+type stubOutboxPort struct {
+	fn    func(ctx context.Context, evt app.SkeletonPingEvent) error
+	saved []app.SkeletonPingEvent
+}
+
+func (s *stubOutboxPort) SavePingEvent(ctx context.Context, evt app.SkeletonPingEvent) error {
+	if s.fn != nil {
+		return s.fn(ctx, evt)
+	}
+	s.saved = append(s.saved, evt)
+	return nil
+}
+
+func newTestRouter(port app.PingPort, outbox app.OutboxPort) (*gin.Engine, *bytes.Buffer) {
 	gin.SetMode(gin.TestMode)
 	var logBuf bytes.Buffer
 	logger := logging.NewWithWriter(&logBuf, "core", "info")
@@ -38,7 +51,7 @@ func newTestRouter(port app.PingPort) (*gin.Engine, *bytes.Buffer) {
 	r.Use(httpx.Recovery(logger))
 	r.Use(httpx.RequestLogger(logger))
 
-	handler := httpv1.NewPingHandler(app.NewPingUseCase(port), logger)
+	handler := httpv1.NewPingHandler(app.NewPingUseCase(port), app.NewEmitPingEventUseCase(outbox), logger)
 	openapiv1.RegisterHandlers(r, handler)
 	return r, &logBuf
 }
@@ -53,7 +66,7 @@ func TestGetSkeletonPing_Success(t *testing.T) {
 				Timestamp:     ts,
 			}, nil
 		},
-	})
+	}, &stubOutboxPort{})
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/skeleton/ping", nil)
 	req.Header.Set(httpx.CorrelationIDHeader, "trace-123")
@@ -76,7 +89,7 @@ func TestGetSkeletonPing_DownstreamErrorReturns502(t *testing.T) {
 		fn: func(context.Context) (app.DownstreamPing, error) {
 			return app.DownstreamPing{}, errors.New("connection refused")
 		},
-	})
+	}, &stubOutboxPort{})
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/skeleton/ping", nil)
 	req.Header.Set(httpx.CorrelationIDHeader, "trace-err-1")
@@ -88,4 +101,38 @@ func TestGetSkeletonPing_DownstreamErrorReturns502(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &problem))
 	require.Equal(t, "downstream_error", problem.Type)
 	require.Equal(t, "trace-err-1", problem.CorrelationID)
+}
+
+func TestPostSkeletonEvents_SuccessAndError(t *testing.T) {
+	store := &stubOutboxPort{}
+	r, _ := newTestRouter(stubPingPort{}, store)
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/skeleton/events", nil)
+	req.Header.Set(httpx.CorrelationIDHeader, "outbox-trace-1")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusAccepted, rec.Code)
+	var resp openapiv1.SkeletonEventAccepted
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+	require.NotEmpty(t, resp.EventId)
+	require.Equal(t, "outbox-trace-1", resp.CorrelationId)
+	require.Len(t, store.saved, 1)
+	require.Equal(t, resp.EventId, store.saved[0].ID)
+
+	failRouter, _ := newTestRouter(stubPingPort{}, &stubOutboxPort{
+		fn: func(context.Context, app.SkeletonPingEvent) error {
+			return errors.New("db offline")
+		},
+	})
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/v1/skeleton/events", nil)
+	req.Header.Set(httpx.CorrelationIDHeader, "outbox-err-1")
+	failRouter.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	var problem httpx.ProblemError
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &problem))
+	require.Equal(t, "outbox_error", problem.Type)
+	require.Equal(t, "outbox-err-1", problem.CorrelationID)
 }

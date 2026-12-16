@@ -18,6 +18,12 @@ type ProblemError struct {
 	Type          string `json:"type"`
 }
 
+// SkeletonEventAccepted defines model for SkeletonEventAccepted.
+type SkeletonEventAccepted struct {
+	CorrelationId string `json:"correlation_id"`
+	EventId       string `json:"event_id"`
+}
+
 // SkeletonPingResponse defines model for SkeletonPingResponse.
 type SkeletonPingResponse struct {
 	CorrelationId string `json:"correlation_id"`
@@ -32,6 +38,9 @@ type SkeletonPingResponse struct {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// PostSkeletonEvents Write a skeleton.ping event to core outbox_events (temporary P0.9 demo)
+	// (POST /v1/skeleton/events)
+	PostSkeletonEvents(c *gin.Context)
 	// GetSkeletonPing Trace a request from core to ticketing over gRPC
 	// (GET /v1/skeleton/ping)
 	GetSkeletonPing(c *gin.Context)
@@ -45,6 +54,19 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// PostSkeletonEvents operation middleware
+func (siw *ServerInterfaceWrapper) PostSkeletonEvents(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PostSkeletonEvents(c)
+}
 
 // GetSkeletonPing operation middleware
 func (siw *ServerInterfaceWrapper) GetSkeletonPing(c *gin.Context) {
@@ -87,4 +109,5 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.GET(options.BaseURL+"/v1/skeleton/ping", wrapper.GetSkeletonPing)
+	router.POST(options.BaseURL+"/v1/skeleton/events", wrapper.PostSkeletonEvents)
 }

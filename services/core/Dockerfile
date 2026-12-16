@@ -13,7 +13,8 @@ COPY libs/ libs/
 COPY gen/ gen/
 COPY services/core/ services/core/
 
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/core-api ./services/core/cmd/api
+RUN CGO_ENABLED=0 GOOS=linux go build -p 1 -trimpath -o /out/core-api ./services/core/cmd/api \
+    && CGO_ENABLED=0 GOOS=linux go build -p 1 -trimpath -o /out/core-worker ./services/core/cmd/worker
 
 FROM alpine:3.25
 
@@ -21,6 +22,7 @@ RUN apk add --no-cache ca-certificates wget \
     && adduser -D -H -u 10001 appuser
 
 COPY --from=builder /out/core-api /usr/local/bin/core-api
+COPY --from=builder /out/core-worker /usr/local/bin/core-worker
 
 USER appuser
 EXPOSE 8080

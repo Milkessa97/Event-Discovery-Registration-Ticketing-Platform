@@ -19,6 +19,7 @@ import (
 	"event-platform/libs/config"
 	"event-platform/libs/httpx"
 	httpv1 "event-platform/services/core/internal/adapters/http/v1"
+	"event-platform/services/core/internal/adapters/postgres"
 	"event-platform/services/core/internal/adapters/ticketing"
 	"event-platform/services/core/internal/app"
 )
@@ -56,7 +57,8 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 	}))
 
 	pingUC := app.NewPingUseCase(ticketing.NewClient(grpcConn))
-	openapiv1.RegisterHandlers(router, httpv1.NewPingHandler(pingUC, logger))
+	emitUC := app.NewEmitPingEventUseCase(postgres.NewOutboxStore(pool))
+	openapiv1.RegisterHandlers(router, httpv1.NewPingHandler(pingUC, emitUC, logger))
 
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
