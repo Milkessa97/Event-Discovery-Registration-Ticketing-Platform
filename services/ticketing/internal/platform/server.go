@@ -14,12 +14,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
+	health "google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
-	skeletonv1 "event-platform/gen/proto/skeleton/v1"
 	"event-platform/libs/config"
 	"event-platform/libs/httpx"
-	grpcv1 "event-platform/services/ticketing/internal/adapters/grpc/v1"
-	"event-platform/services/ticketing/internal/app"
 )
 
 // Run starts ticketing's HTTP health server and internal gRPC server until ctx is cancelled.
@@ -56,7 +55,10 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 	}
 
 	grpcSrv := grpc.NewServer()
-	skeletonv1.RegisterPingServiceServer(grpcSrv, grpcv1.NewPingServer(app.NewPingUseCase(), logger))
+	// Register standard gRPC health service so Compose/K8s probes stay healthy before P1.4/P1.5 ticketing RPCs are wired.
+	healthSrv := health.NewServer()
+	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+	healthpb.RegisterHealthServer(grpcSrv, healthSrv)
 
 	errCh := make(chan error, 2)
 	go func() {

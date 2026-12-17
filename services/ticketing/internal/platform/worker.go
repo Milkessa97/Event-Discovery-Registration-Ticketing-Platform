@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	ticketingEventsQueue = "ticketing.events"
-	skeletonConsumerName = "ticketing.skeleton"
+	ticketingEventsQueue   = "ticketing.events"
+	ticketingInboxConsumer = "ticketing.core_events"
 )
 
 // RunWorker starts ticketing's RabbitMQ consumer using transactional inbox deduplication.
@@ -40,9 +40,9 @@ func RunWorker(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logge
 	defer func() { _ = broker.Close() }()
 
 	logger.Info("ticketing event consumer worker started", slog.String("queue", ticketingEventsQueue))
-	return broker.Consume(ctx, ticketingEventsQueue, []string{"skeleton.#"}, func(msgCtx context.Context, env events.Envelope) error {
-		processed, err := inbox.RunInTx(msgCtx, pool, skeletonConsumerName, env, func(context.Context, pgx.Tx) error {
-			// P1+ updates ticketing's local event read model inside this same transaction.
+	return broker.Consume(ctx, ticketingEventsQueue, []string{"core.organization.#", "core.event.#"}, func(msgCtx context.Context, env events.Envelope) error {
+		processed, err := inbox.RunInTx(msgCtx, pool, ticketingInboxConsumer, env, func(context.Context, pgx.Tx) error {
+			// P1.4 updates ticketing's local event/organization read models inside this transaction.
 			return nil
 		})
 		if err != nil {
@@ -51,15 +51,15 @@ func RunWorker(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logge
 
 		if !processed {
 			logger.InfoContext(msgCtx, "duplicate message skipped",
-				slog.String("consumer", skeletonConsumerName),
+				slog.String("consumer", ticketingInboxConsumer),
 				slog.String("event_id", env.ID),
 				slog.String("event_type", env.Type),
 			)
 			return nil
 		}
 
-		logger.InfoContext(msgCtx, "processed skeleton event",
-			slog.String("consumer", skeletonConsumerName),
+		logger.InfoContext(msgCtx, "recorded core event in inbox",
+			slog.String("consumer", ticketingInboxConsumer),
 			slog.String("event_id", env.ID),
 			slog.String("event_type", env.Type),
 			slog.String("subject", env.Subject),

@@ -1,5 +1,5 @@
-// Package platform wires core's database pool, gRPC client to ticketing, HTTP router,
-// and graceful SIGTERM/SIGINT shutdown.
+// Package platform wires core's database pool, Redis rate limiter, upload storage,
+// HTTP router, and graceful SIGTERM/SIGINT shutdown.
 package platform
 
 import (
@@ -8,16 +8,14 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 
 	corev1 "event-platform/gen/openapi/core/v1"
-	openapiv1 "event-platform/gen/openapi/skeleton/v1"
 	"event-platform/libs/authn"
 	"event-platform/libs/config"
 	"event-platform/libs/httpx"
@@ -27,8 +25,9 @@ import (
 	"event-platform/services/core/internal/adapters/mailer"
 	"event-platform/services/core/internal/adapters/postgres"
 	coreratelimit "event-platform/services/core/internal/adapters/ratelimit"
-	"event-platform/services/core/internal/adapters/ticketing"
+	"event-platform/services/core/internal/adapters/storage"
 	"event-platform/services/core/internal/app"
+	"event-platform/services/core/internal/domain"
 )
 
 // Run starts core's HTTP server until ctx is cancelled.
@@ -39,22 +38,12 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 	if err := cfg.ValidateCoreAuthSecurity(); err != nil {
 		return err
 	}
-	if cfg.TicketingGRPCAddr == "" {
-		return fmt.Errorf("TICKETING_GRPC_ADDR is required for service %s", cfg.ServiceName)
-	}
 
 	pool, err := pgxpool.New(ctx, cfg.DBURL)
 	if err != nil {
 		return fmt.Errorf("create postgres pool: %w", err)
 	}
 	defer pool.Close()
-
-	// Internal Compose/Kubernetes traffic is plain gRPC inside the cluster network; TLS is added at ingress/mesh if needed.
-	grpcConn, err := grpc.NewClient(cfg.TicketingGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		return fmt.Errorf("create ticketing gRPC client: %w", err)
-	}
-	defer func() { _ = grpcConn.Close() }()
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
@@ -64,15 +53,21 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 	router.Use(httpx.CorrelationID())
 	router.Use(httpx.Recovery(logger))
 	router.Use(httpx.RequestLogger(logger))
-	router.Use(httpx.MaxBodyBytes(1 << 20))
+	// Bound normal JSON requests to 1 MiB, while allowing up to 5 MiB binary PUTs on signed local uploads.
+	router.Use(func(c *gin.Context) {
+		limit := int64(1 << 20)
+		if c.Request.Method == http.MethodPut && strings.HasPrefix(c.Request.URL.Path, "/v1/uploads/local/") {
+			limit = domain.MaxUploadBytes + 4096
+		}
+		if c.Request.Body != nil {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+		}
+		c.Next()
+	})
 	router.GET("/healthz", httpx.Healthz())
 	router.GET("/readyz", httpx.Readyz(func(checkCtx context.Context) error {
 		return pool.Ping(checkCtx)
 	}))
-
-	pingUC := app.NewPingUseCase(ticketing.NewClient(grpcConn))
-	emitUC := app.NewEmitPingEventUseCase(postgres.NewOutboxStore(pool))
-	openapiv1.RegisterHandlers(router, httpv1.NewPingHandler(pingUC, emitUC, logger))
 
 	tokenSvc, err := authadapter.NewEdDSATokenService(cfg.AppEnv, cfg.JWTKeyID, cfg.JWTPrivateKeyB64, authadapter.DefaultAccessTokenTTL)
 	if err != nil {
@@ -110,7 +105,18 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 		Logger:       logger,
 	})
 	orgHandler := httpv1.NewOrgHandler(orgUC, logger)
-	coreHandler := httpv1.NewCoreHandler(authHandler, orgHandler)
+
+	eventStore := postgres.NewEventStore(pool)
+	eventUC := app.NewEventUseCase(eventStore, eventStore, orgUC, app.EventConfig{
+		AppBaseURL: cfg.AppBaseURL,
+		Logger:     logger,
+	})
+	localUploadStorage := storage.NewLocalPresignStorage(cfg.UploadDir, cfg.PublicBaseURL, cfg.AuthSecretPepper)
+	uploadUC := app.NewUploadUseCase(localUploadStorage, limiter, app.UploadConfig{
+		Logger: logger,
+	})
+	eventHandler := httpv1.NewEventHandler(eventUC, uploadUC, localUploadStorage, logger)
+	coreHandler := httpv1.NewCoreHandler(authHandler, orgHandler, eventHandler)
 
 	corev1.RegisterHandlersWithOptions(router, coreHandler, corev1.GinServerOptions{
 		Middlewares: []corev1.MiddlewareFunc{

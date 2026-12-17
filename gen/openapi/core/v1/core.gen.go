@@ -13,6 +13,54 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for EventFormat.
+const (
+	Hybrid   EventFormat = "hybrid"
+	InPerson EventFormat = "in_person"
+	Online   EventFormat = "online"
+)
+
+// Valid indicates whether the value is a known member of the EventFormat enum.
+func (e EventFormat) Valid() bool {
+	switch e {
+	case Hybrid:
+		return true
+	case InPerson:
+		return true
+	case Online:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventStatus.
+const (
+	Cancelled EventStatus = "cancelled"
+	Closed    EventStatus = "closed"
+	Completed EventStatus = "completed"
+	Draft     EventStatus = "draft"
+	Published EventStatus = "published"
+)
+
+// Valid indicates whether the value is a known member of the EventStatus enum.
+func (e EventStatus) Valid() bool {
+	switch e {
+	case Cancelled:
+		return true
+	case Closed:
+		return true
+	case Completed:
+		return true
+	case Draft:
+		return true
+	case Published:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InvitationRole.
 const (
 	InvitationRoleCheckin InvitationRole = "checkin"
@@ -76,6 +124,71 @@ func (e OrganizationRole) Valid() bool {
 	}
 }
 
+// Defines values for PresignUploadRequestContentType.
+const (
+	Imagejpeg PresignUploadRequestContentType = "image/jpeg"
+	Imagepng  PresignUploadRequestContentType = "image/png"
+	Imagewebp PresignUploadRequestContentType = "image/webp"
+)
+
+// Valid indicates whether the value is a known member of the PresignUploadRequestContentType enum.
+func (e PresignUploadRequestContentType) Valid() bool {
+	switch e {
+	case Imagejpeg:
+		return true
+	case Imagepng:
+		return true
+	case Imagewebp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListOrganizationEventsParamsWhen.
+const (
+	Past     ListOrganizationEventsParamsWhen = "past"
+	Upcoming ListOrganizationEventsParamsWhen = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the ListOrganizationEventsParamsWhen enum.
+func (e ListOrganizationEventsParamsWhen) Valid() bool {
+	switch e {
+	case Past:
+		return true
+	case Upcoming:
+		return true
+	default:
+		return false
+	}
+}
+
+// AdminEventItem defines model for AdminEventItem.
+type AdminEventItem struct {
+	CreatedAt            time.Time    `json:"created_at"`
+	Event                EventSummary `json:"event"`
+	EverPublished        bool         `json:"ever_published"`
+	PublishedAt          *time.Time   `json:"published_at"`
+	UnpublishedByAdminAt *time.Time   `json:"unpublished_by_admin_at"`
+}
+
+// AdminEventListResponse defines model for AdminEventListResponse.
+type AdminEventListResponse struct {
+	Items      []AdminEventItem `json:"items"`
+	NextCursor *string          `json:"next_cursor"`
+}
+
+// AdminUnpublishRequest defines model for AdminUnpublishRequest.
+type AdminUnpublishRequest struct {
+	Reason *string `json:"reason"`
+}
+
+// AdminUserListResponse defines model for AdminUserListResponse.
+type AdminUserListResponse struct {
+	Items      []UserProfile `json:"items"`
+	NextCursor *string       `json:"next_cursor"`
+}
+
 // AuthSessionResponse defines model for AuthSessionResponse.
 type AuthSessionResponse struct {
 	AccessToken string `json:"access_token"`
@@ -88,23 +201,105 @@ type AuthSessionResponse struct {
 	User      UserProfile `json:"user"`
 }
 
+// CategoryItem defines model for CategoryItem.
+type CategoryItem struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+	Slug string             `json:"slug"`
+}
+
+// CategoryListResponse defines model for CategoryListResponse.
+type CategoryListResponse struct {
+	Categories []CategoryItem `json:"categories"`
+	Tags       []TagItem      `json:"tags"`
+}
+
+// CoverImage defines model for CoverImage.
+type CoverImage struct {
+	Card  string `json:"card"`
+	Full  string `json:"full"`
+	Thumb string `json:"thumb"`
+}
+
+// CreateEventRequest defines model for CreateEventRequest.
+type CreateEventRequest struct {
+	CategoryId       *openapi_types.UUID `json:"category_id"`
+	City             *string             `json:"city"`
+	CoverImage       *CoverImage         `json:"cover_image"`
+	Description      *string             `json:"description"`
+	EndsAt           time.Time           `json:"ends_at"`
+	Format           EventFormat         `json:"format"`
+	OnlineUrl        *string             `json:"online_url"`
+	OrganizationId   *openapi_types.UUID `json:"organization_id"`
+	OrganizationName *string             `json:"organization_name"`
+	Slug             *string             `json:"slug"`
+	StartsAt         time.Time           `json:"starts_at"`
+	Tags             *[]string           `json:"tags,omitempty"`
+	Timezone         *string             `json:"timezone"`
+	Title            string              `json:"title"`
+	VenueAddress     *string             `json:"venue_address"`
+	VenueName        *string             `json:"venue_name"`
+}
+
 // CreateInvitationRequest defines model for CreateInvitationRequest.
 type CreateInvitationRequest struct {
 	Email openapi_types.Email `json:"email"`
 	Role  InvitationRole      `json:"role"`
 }
 
-// EventSummaryStub defines model for EventSummaryStub.
-type EventSummaryStub struct {
-	City     string             `json:"city"`
-	EndsAt   time.Time          `json:"ends_at"`
-	Format   string             `json:"format"`
-	Id       openapi_types.UUID `json:"id"`
-	Slug     string             `json:"slug"`
-	StartsAt time.Time          `json:"starts_at"`
-	Status   string             `json:"status"`
-	Timezone string             `json:"timezone"`
-	Title    string             `json:"title"`
+// EventDetailResponse defines model for EventDetailResponse.
+type EventDetailResponse struct {
+	Category             *CategoryItem           `json:"category"`
+	City                 string                  `json:"city"`
+	CoverImage           *CoverImage             `json:"cover_image"`
+	CreatedAt            time.Time               `json:"created_at"`
+	Description          string                  `json:"description"`
+	EndsAt               time.Time               `json:"ends_at"`
+	EverPublished        bool                    `json:"ever_published"`
+	Format               EventFormat             `json:"format"`
+	Id                   openapi_types.UUID      `json:"id"`
+	OnlineUrl            *string                 `json:"online_url"`
+	Organization         OrganizationMiniProfile `json:"organization"`
+	PriceSummary         PriceSummary            `json:"price_summary"`
+	PublishedAt          *time.Time              `json:"published_at"`
+	Slug                 string                  `json:"slug"`
+	StartsAt             time.Time               `json:"starts_at"`
+	Status               EventStatus             `json:"status"`
+	Tags                 []TagItem               `json:"tags"`
+	Timezone             string                  `json:"timezone"`
+	Title                string                  `json:"title"`
+	UnpublishedByAdminAt *time.Time              `json:"unpublished_by_admin_at"`
+	UpdatedAt            time.Time               `json:"updated_at"`
+	VenueAddress         *string                 `json:"venue_address"`
+	VenueName            *string                 `json:"venue_name"`
+}
+
+// EventFormat defines model for EventFormat.
+type EventFormat string
+
+// EventListResponse defines model for EventListResponse.
+type EventListResponse struct {
+	Items      []EventSummary `json:"items"`
+	NextCursor *string        `json:"next_cursor"`
+}
+
+// EventStatus defines model for EventStatus.
+type EventStatus string
+
+// EventSummary defines model for EventSummary.
+type EventSummary struct {
+	City         string                  `json:"city"`
+	CoverImage   *CoverImage             `json:"cover_image"`
+	EndsAt       time.Time               `json:"ends_at"`
+	Format       EventFormat             `json:"format"`
+	Id           openapi_types.UUID      `json:"id"`
+	Organization OrganizationMiniProfile `json:"organization"`
+	PriceSummary PriceSummary            `json:"price_summary"`
+	Slug         string                  `json:"slug"`
+	StartsAt     time.Time               `json:"starts_at"`
+	Status       EventStatus             `json:"status"`
+	Timezone     string                  `json:"timezone"`
+	Title        string                  `json:"title"`
 }
 
 // FollowStatusResponse defines model for FollowStatusResponse.
@@ -166,6 +361,13 @@ type JWK struct {
 // JWKSResponse defines model for JWKSResponse.
 type JWKSResponse struct {
 	Keys []JWK `json:"keys"`
+}
+
+// LocalUploadStoredResponse defines model for LocalUploadStoredResponse.
+type LocalUploadStoredResponse struct {
+	Bytes     int64  `json:"bytes"`
+	ObjectKey string `json:"object_key"`
+	Url       string `json:"url"`
 }
 
 // LoginCodeSentResponse defines model for LoginCodeSentResponse.
@@ -230,7 +432,7 @@ type OrganizationMiniProfile struct {
 // OrganizationPageResponse defines model for OrganizationPageResponse.
 type OrganizationPageResponse struct {
 	Description   string             `json:"description"`
-	FeaturedEvent *EventSummaryStub  `json:"featured_event"`
+	FeaturedEvent *EventSummary      `json:"featured_event"`
 	FollowerCount int64              `json:"follower_count"`
 	Id            openapi_types.UUID `json:"id"`
 	LogoUrl       *string            `json:"logo_url"`
@@ -256,6 +458,33 @@ type OrganizationSummary struct {
 	Verified    bool               `json:"verified"`
 }
 
+// PresignUploadRequest defines model for PresignUploadRequest.
+type PresignUploadRequest struct {
+	ContentLength int64                           `json:"content_length"`
+	ContentType   PresignUploadRequestContentType `json:"content_type"`
+}
+
+// PresignUploadRequestContentType defines model for PresignUploadRequest.ContentType.
+type PresignUploadRequestContentType string
+
+// PresignUploadResponse defines model for PresignUploadResponse.
+type PresignUploadResponse struct {
+	CoverImage CoverImage        `json:"cover_image"`
+	ExpiresAt  time.Time         `json:"expires_at"`
+	Headers    map[string]string `json:"headers"`
+
+	// Method Example: PUT
+	Method    string `json:"method"`
+	UploadUrl string `json:"upload_url"`
+}
+
+// PriceSummary defines model for PriceSummary.
+type PriceSummary struct {
+	Currency *string `json:"currency"`
+	From     *int64  `json:"from"`
+	IsFree   bool    `json:"is_free"`
+}
+
 // ProblemError defines model for ProblemError.
 type ProblemError struct {
 	CorrelationId string `json:"correlation_id"`
@@ -268,6 +497,31 @@ type ProblemError struct {
 // RequestLoginCodeRequest defines model for RequestLoginCodeRequest.
 type RequestLoginCodeRequest struct {
 	Email openapi_types.Email `json:"email"`
+}
+
+// TagItem defines model for TagItem.
+type TagItem struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+	Slug string             `json:"slug"`
+}
+
+// UpdateEventRequest defines model for UpdateEventRequest.
+type UpdateEventRequest struct {
+	CategoryId   *openapi_types.UUID `json:"category_id"`
+	City         *string             `json:"city"`
+	CoverImage   *CoverImage         `json:"cover_image"`
+	Description  *string             `json:"description"`
+	EndsAt       *time.Time          `json:"ends_at"`
+	Format       *EventFormat        `json:"format"`
+	OnlineUrl    *string             `json:"online_url"`
+	Slug         *string             `json:"slug"`
+	StartsAt     *time.Time          `json:"starts_at"`
+	Tags         *[]string           `json:"tags"`
+	Timezone     *string             `json:"timezone"`
+	Title        *string             `json:"title"`
+	VenueAddress *string             `json:"venue_address"`
+	VenueName    *string             `json:"venue_name"`
 }
 
 // UpdateMeRequest defines model for UpdateMeRequest.
@@ -310,6 +564,9 @@ type VerifyLoginCodeRequest struct {
 // CursorParam defines model for CursorParam.
 type CursorParam = string
 
+// EventIDParam defines model for EventIDParam.
+type EventIDParam = openapi_types.UUID
+
 // InviteTokenParam defines model for InviteTokenParam.
 type InviteTokenParam = string
 
@@ -318,6 +575,23 @@ type LimitParam = int
 
 // OrgIDParam defines model for OrgIDParam.
 type OrgIDParam = openapi_types.UUID
+
+// UploadKeyParam defines model for UploadKeyParam.
+type UploadKeyParam = string
+
+// AdminListEventsParams defines parameters for AdminListEvents.
+type AdminListEventsParams struct {
+	Status *EventStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *LimitParam  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// AdminListUsersParams defines parameters for AdminListUsers.
+type AdminListUsersParams struct {
+	Q      *string      `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *LimitParam  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
 
 // ListMyFollowingParams defines parameters for ListMyFollowing.
 type ListMyFollowingParams struct {
@@ -331,6 +605,28 @@ type ListMyOrganizationsParams struct {
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListOrganizationEventsParams defines parameters for ListOrganizationEvents.
+type ListOrganizationEventsParams struct {
+	When   *ListOrganizationEventsParamsWhen `form:"when,omitempty" json:"when,omitempty"`
+	Status *EventStatus                      `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *LimitParam                       `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *CursorParam                      `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListOrganizationEventsParamsWhen defines parameters for ListOrganizationEvents.
+type ListOrganizationEventsParamsWhen string
+
+// PutLocalUploadParams defines parameters for PutLocalUpload.
+type PutLocalUploadParams struct {
+	Expires     int64  `form:"expires" json:"expires"`
+	MaxBytes    int64  `form:"max_bytes" json:"max_bytes"`
+	ContentType string `form:"content_type" json:"content_type"`
+	Sig         string `form:"sig" json:"sig"`
+}
+
+// AdminUnpublishEventJSONRequestBody defines body for AdminUnpublishEvent for application/json ContentType.
+type AdminUnpublishEventJSONRequestBody = AdminUnpublishRequest
+
 // SignInWithGoogleJSONRequestBody defines body for SignInWithGoogle for application/json ContentType.
 type SignInWithGoogleJSONRequestBody = GoogleSignInRequest
 
@@ -339,6 +635,12 @@ type RequestLoginCodeJSONRequestBody = RequestLoginCodeRequest
 
 // VerifyLoginCodeJSONRequestBody defines body for VerifyLoginCode for application/json ContentType.
 type VerifyLoginCodeJSONRequestBody = VerifyLoginCodeRequest
+
+// CreateEventJSONRequestBody defines body for CreateEvent for application/json ContentType.
+type CreateEventJSONRequestBody = CreateEventRequest
+
+// UpdateEventJSONRequestBody defines body for UpdateEvent for application/json ContentType.
+type UpdateEventJSONRequestBody = UpdateEventRequest
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UpdateMeRequest
@@ -349,11 +651,23 @@ type UpdateOrganizationJSONRequestBody = UpdateOrganizationRequest
 // CreateOrganizationInvitationJSONRequestBody defines body for CreateOrganizationInvitation for application/json ContentType.
 type CreateOrganizationInvitationJSONRequestBody = CreateInvitationRequest
 
+// PresignUploadJSONRequestBody defines body for PresignUpload for application/json ContentType.
+type PresignUploadJSONRequestBody = PresignUploadRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetJWKS Internal Ed25519 JSON Web Key Set for service-side JWT verification (never exposed via gateway)
 	// (GET /.well-known/jwks.json)
 	GetJWKS(c *gin.Context)
+	// AdminListEvents List events for post-publish admin review (admin only, newest published first)
+	// (GET /v1/admin/events)
+	AdminListEvents(c *gin.Context, params AdminListEventsParams)
+	// AdminUnpublishEvent Post-publish takedown moving an event back to draft while keeping ever_published=true (admin only)
+	// (POST /v1/admin/events/{id}/unpublish)
+	AdminUnpublishEvent(c *gin.Context, id EventIDParam)
+	// AdminListUsers Search platform users (admin only)
+	// (GET /v1/admin/users)
+	AdminListUsers(c *gin.Context, params AdminListUsersParams)
 	// SignInWithGoogle Verify a Google ID token and issue an access token and HttpOnly refresh cookie
 	// (POST /v1/auth/google)
 	SignInWithGoogle(c *gin.Context)
@@ -369,6 +683,33 @@ type ServerInterface interface {
 	// RefreshAuthSession Rotate refresh token cookie and return a fresh access token
 	// (POST /v1/auth/refresh)
 	RefreshAuthSession(c *gin.Context)
+	// ListCategories List public event categories and popular tags
+	// (GET /v1/categories)
+	ListCategories(c *gin.Context)
+	// CreateEvent Create an event draft (auto-creates the caller's first organization when organization_id is omitted)
+	// (POST /v1/events)
+	CreateEvent(c *gin.Context)
+	// DeleteEvent Delete a never-published draft event (owner only; returns 409 event_not_deletable otherwise)
+	// (DELETE /v1/events/{id})
+	DeleteEvent(c *gin.Context, id EventIDParam)
+	// GetEvent Fetch event details by ID or slug (drafts visible to organization members only)
+	// (GET /v1/events/{id})
+	GetEvent(c *gin.Context, id string)
+	// UpdateEvent Edit event metadata, schedule, location, or cover image (staff or owner)
+	// (PATCH /v1/events/{id})
+	UpdateEvent(c *gin.Context, id EventIDParam)
+	// GetEventCalendarICS Download an iCalendar (.ics) invite for the event
+	// (GET /v1/events/{id}/calendar.ics)
+	GetEventCalendarICS(c *gin.Context, id EventIDParam)
+	// CancelEvent Cancel a published or closed event (owner only; emits core.event.cancelled)
+	// (POST /v1/events/{id}/cancel)
+	CancelEvent(c *gin.Context, id EventIDParam)
+	// CloseEvent Close event registration (staff or owner; emits core.event.closed)
+	// (POST /v1/events/{id}/close)
+	CloseEvent(c *gin.Context, id EventIDParam)
+	// PublishEvent Publish an event immediately (staff or owner; emits core.event.published)
+	// (POST /v1/events/{id}/publish)
+	PublishEvent(c *gin.Context, id EventIDParam)
 	// PreviewInvitation Public preview of an invitation link (organization name and invited role; no email exposed)
 	// (GET /v1/invitations/{token})
 	PreviewInvitation(c *gin.Context, token InviteTokenParam)
@@ -393,6 +734,9 @@ type ServerInterface interface {
 	// UpdateOrganization Update organization profile, logo URL, or slug (owner only)
 	// (PATCH /v1/organizations/{id})
 	UpdateOrganization(c *gin.Context, id OrgIDParam)
+	// ListOrganizationEvents List upcoming or past events for an organization (staff may filter by status including drafts)
+	// (GET /v1/organizations/{id}/events)
+	ListOrganizationEvents(c *gin.Context, id string, params ListOrganizationEventsParams)
 	// UnfollowOrganization Unfollow an organization (idempotent)
 	// (DELETE /v1/organizations/{id}/follow)
 	UnfollowOrganization(c *gin.Context, id OrgIDParam)
@@ -414,6 +758,15 @@ type ServerInterface interface {
 	// RemoveOrganizationMember Remove a member or leave the organization (userId may be "me"; last owner cannot be removed)
 	// (DELETE /v1/organizations/{id}/members/{userId})
 	RemoveOrganizationMember(c *gin.Context, id OrgIDParam, userId string)
+	// GetLocalUpload Serve a locally uploaded image (ADR-0017)
+	// (GET /v1/uploads/local/{objectKey})
+	GetLocalUpload(c *gin.Context, objectKey UploadKeyParam)
+	// PutLocalUpload Signed local-dev upload receiver (ADR-0017)
+	// (PUT /v1/uploads/local/{objectKey})
+	PutLocalUpload(c *gin.Context, objectKey UploadKeyParam, params PutLocalUploadParams)
+	// PresignUpload Issue a short-lived presigned image upload URL
+	// (POST /v1/uploads/presign)
+	PresignUpload(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -436,6 +789,117 @@ func (siw *ServerInterfaceWrapper) GetJWKS(c *gin.Context) {
 	}
 
 	siw.Handler.GetJWKS(c)
+}
+
+// AdminListEvents operation middleware
+func (siw *ServerInterfaceWrapper) AdminListEvents(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListEventsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListEvents(c, params)
+}
+
+// AdminUnpublishEvent operation middleware
+func (siw *ServerInterfaceWrapper) AdminUnpublishEvent(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id EventIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminUnpublishEvent(c, id)
+}
+
+// AdminListUsers operation middleware
+func (siw *ServerInterfaceWrapper) AdminListUsers(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListUsersParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListUsers(c, params)
 }
 
 // SignInWithGoogle operation middleware
@@ -501,6 +965,207 @@ func (siw *ServerInterfaceWrapper) RefreshAuthSession(c *gin.Context) {
 	}
 
 	siw.Handler.RefreshAuthSession(c)
+}
+
+// ListCategories operation middleware
+func (siw *ServerInterfaceWrapper) ListCategories(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListCategories(c)
+}
+
+// CreateEvent operation middleware
+func (siw *ServerInterfaceWrapper) CreateEvent(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateEvent(c)
+}
+
+// DeleteEvent operation middleware
+func (siw *ServerInterfaceWrapper) DeleteEvent(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id EventIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteEvent(c, id)
+}
+
+// GetEvent operation middleware
+func (siw *ServerInterfaceWrapper) GetEvent(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetEvent(c, id)
+}
+
+// UpdateEvent operation middleware
+func (siw *ServerInterfaceWrapper) UpdateEvent(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id EventIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateEvent(c, id)
+}
+
+// GetEventCalendarICS operation middleware
+func (siw *ServerInterfaceWrapper) GetEventCalendarICS(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id EventIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetEventCalendarICS(c, id)
+}
+
+// CancelEvent operation middleware
+func (siw *ServerInterfaceWrapper) CancelEvent(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id EventIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CancelEvent(c, id)
+}
+
+// CloseEvent operation middleware
+func (siw *ServerInterfaceWrapper) CloseEvent(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id EventIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CloseEvent(c, id)
+}
+
+// PublishEvent operation middleware
+func (siw *ServerInterfaceWrapper) PublishEvent(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id EventIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PublishEvent(c, id)
 }
 
 // PreviewInvitation operation middleware
@@ -699,6 +1364,66 @@ func (siw *ServerInterfaceWrapper) UpdateOrganization(c *gin.Context) {
 	siw.Handler.UpdateOrganization(c, id)
 }
 
+// ListOrganizationEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganizationEvents(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrganizationEventsParams
+
+	// ------------- Optional query parameter "when" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "when", c.Request.URL.Query(), &params.When, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter when: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListOrganizationEvents(c, id, params)
+}
+
 // UnfollowOrganization operation middleware
 func (siw *ServerInterfaceWrapper) UnfollowOrganization(c *gin.Context) {
 
@@ -892,6 +1617,104 @@ func (siw *ServerInterfaceWrapper) RemoveOrganizationMember(c *gin.Context) {
 	siw.Handler.RemoveOrganizationMember(c, id, userId)
 }
 
+// GetLocalUpload operation middleware
+func (siw *ServerInterfaceWrapper) GetLocalUpload(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "objectKey" -------------
+	var objectKey UploadKeyParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "objectKey", c.Param("objectKey"), &objectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter objectKey: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLocalUpload(c, objectKey)
+}
+
+// PutLocalUpload operation middleware
+func (siw *ServerInterfaceWrapper) PutLocalUpload(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "objectKey" -------------
+	var objectKey UploadKeyParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "objectKey", c.Param("objectKey"), &objectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter objectKey: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutLocalUploadParams
+
+	// ------------- Required query parameter "expires" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "expires", c.Request.URL.Query(), &params.Expires, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter expires: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "max_bytes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "max_bytes", c.Request.URL.Query(), &params.MaxBytes, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter max_bytes: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "content_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "content_type", c.Request.URL.Query(), &params.ContentType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter content_type: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "sig" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "sig", c.Request.URL.Query(), &params.Sig, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sig: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PutLocalUpload(c, objectKey, params)
+}
+
+// PresignUpload operation middleware
+func (siw *ServerInterfaceWrapper) PresignUpload(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PresignUpload(c)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -940,4 +1763,20 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/v1/invitations/:token/accept", wrapper.AcceptInvitation)
 	router.DELETE(options.BaseURL+"/v1/organizations/:id/follow", wrapper.UnfollowOrganization)
 	router.PUT(options.BaseURL+"/v1/organizations/:id/follow", wrapper.FollowOrganization)
+	router.GET(options.BaseURL+"/v1/organizations/:id/events", wrapper.ListOrganizationEvents)
+	router.POST(options.BaseURL+"/v1/events", wrapper.CreateEvent)
+	router.DELETE(options.BaseURL+"/v1/events/:id", wrapper.DeleteEvent)
+	router.GET(options.BaseURL+"/v1/events/:id", wrapper.GetEvent)
+	router.PATCH(options.BaseURL+"/v1/events/:id", wrapper.UpdateEvent)
+	router.POST(options.BaseURL+"/v1/events/:id/publish", wrapper.PublishEvent)
+	router.POST(options.BaseURL+"/v1/events/:id/close", wrapper.CloseEvent)
+	router.POST(options.BaseURL+"/v1/events/:id/cancel", wrapper.CancelEvent)
+	router.GET(options.BaseURL+"/v1/events/:id/calendar.ics", wrapper.GetEventCalendarICS)
+	router.GET(options.BaseURL+"/v1/categories", wrapper.ListCategories)
+	router.POST(options.BaseURL+"/v1/uploads/presign", wrapper.PresignUpload)
+	router.GET(options.BaseURL+"/v1/uploads/local/:objectKey", wrapper.GetLocalUpload)
+	router.PUT(options.BaseURL+"/v1/uploads/local/:objectKey", wrapper.PutLocalUpload)
+	router.GET(options.BaseURL+"/v1/admin/events", wrapper.AdminListEvents)
+	router.POST(options.BaseURL+"/v1/admin/events/:id/unpublish", wrapper.AdminUnpublishEvent)
+	router.GET(options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
 }

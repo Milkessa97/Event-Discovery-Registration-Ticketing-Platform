@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: Event Platform Core API
   version: "1.0.0"
-  description: Identity, authentication, JWKS, user profiles, organizations, and events API (P1.1 auth and profile slice).
+  description: Identity, authentication, JWKS, user profiles, organizations, and events API (P1 core slice).
 paths:
   /v1/auth/login-codes:
     post:
@@ -646,6 +646,635 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemError"
 
+  /v1/organizations/{id}/events:
+    get:
+      operationId: listOrganizationEvents
+      summary: List upcoming or past events for an organization (staff may filter by status including drafts)
+      parameters:
+        - name: id
+          in: path
+          description: Organization UUID or URL slug
+          required: true
+          schema:
+            type: string
+        - name: when
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [upcoming, past]
+            default: upcoming
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/EventStatus"
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+      responses:
+        "200":
+          description: Paginated organization events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventListResponse"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Staff permission required for draft or custom status filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Organization not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Invalid cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events:
+    post:
+      operationId: createEvent
+      summary: Create an event draft (auto-creates the caller's first organization when organization_id is omitted)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEventRequest"
+      responses:
+        "201":
+          description: Event draft created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDetailResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden for target organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Slug already taken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}:
+    get:
+      operationId: getEvent
+      summary: Fetch event details by ID or slug (drafts visible to organization members only)
+      parameters:
+        - name: id
+          in: path
+          description: Event UUID or URL slug
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Event details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDetailResponse"
+        "304":
+          description: Not Modified (ETag matched)
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+    patch:
+      operationId: updateEvent
+      summary: Edit event metadata, schedule, location, or cover image (staff or owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/EventIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEventRequest"
+      responses:
+        "200":
+          description: Event updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDetailResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Slug conflict or event immutable in current status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+    delete:
+      operationId: deleteEvent
+      summary: Delete a never-published draft event (owner only; returns 409 event_not_deletable otherwise)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/EventIDParam"
+      responses:
+        "204":
+          description: Draft event deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Event cannot be deleted once ever published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/publish:
+    post:
+      operationId: publishEvent
+      summary: Publish an event immediately (staff or owner; emits core.event.published)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/EventIDParam"
+      responses:
+        "200":
+          description: Event published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDetailResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Invalid lifecycle transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/close:
+    post:
+      operationId: closeEvent
+      summary: Close event registration (staff or owner; emits core.event.closed)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/EventIDParam"
+      responses:
+        "200":
+          description: Event closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDetailResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Invalid lifecycle transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/cancel:
+    post:
+      operationId: cancelEvent
+      summary: Cancel a published or closed event (owner only; emits core.event.cancelled)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/EventIDParam"
+      responses:
+        "200":
+          description: Event cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDetailResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Invalid lifecycle transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/calendar.ics:
+    get:
+      operationId: getEventCalendarICS
+      summary: Download an iCalendar (.ics) invite for the event
+      parameters:
+        - $ref: "#/components/parameters/EventIDParam"
+      responses:
+        "200":
+          description: iCalendar event file
+          content:
+            text/calendar:
+              schema:
+                type: string
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/categories:
+    get:
+      operationId: listCategories
+      summary: List public event categories and popular tags
+      responses:
+        "200":
+          description: Categories and tags
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryListResponse"
+
+  /v1/uploads/presign:
+    post:
+      operationId: presignUpload
+      summary: Issue a short-lived presigned image upload URL
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PresignUploadRequest"
+      responses:
+        "200":
+          description: Short-lived upload URL and resulting cover_image URLs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresignUploadResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Unsupported MIME type or file size exceeds limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/uploads/local/{objectKey}:
+    put:
+      operationId: putLocalUpload
+      summary: Signed local-dev upload receiver (ADR-0017)
+      parameters:
+        - $ref: "#/components/parameters/UploadKeyParam"
+        - name: expires
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: max_bytes
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: content_type
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: sig
+          in: query
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Image uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalUploadStoredResponse"
+        "403":
+          description: Invalid or expired signature
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "413":
+          description: Upload exceeds signed max_bytes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: File content does not match allowed image MIME type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+    get:
+      operationId: getLocalUpload
+      summary: Serve a locally uploaded image (ADR-0017)
+      parameters:
+        - $ref: "#/components/parameters/UploadKeyParam"
+      responses:
+        "200":
+          description: Image bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Uploaded image not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/admin/events:
+    get:
+      operationId: adminListEvents
+      summary: List events for post-publish admin review (admin only, newest published first)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/EventStatus"
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+      responses:
+        "200":
+          description: Admin event queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminEventListResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Admin permission required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Invalid cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/admin/events/{id}/unpublish:
+    post:
+      operationId: adminUnpublishEvent
+      summary: Post-publish takedown moving an event back to draft while keeping ever_published=true (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/EventIDParam"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUnpublishRequest"
+      responses:
+        "200":
+          description: Event taken down to draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDetailResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Admin permission required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Event is not currently published or closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/admin/users:
+    get:
+      operationId: adminListUsers
+      summary: Search platform users (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+      responses:
+        "200":
+          description: Paginated users list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserListResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Admin permission required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Invalid cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
 components:
   parameters:
     OrgIDParam:
@@ -655,6 +1284,20 @@ components:
       schema:
         type: string
         format: uuid
+    EventIDParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UploadKeyParam:
+      name: objectKey
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9._-]+$'
     InviteTokenParam:
       name: token
       in: path
@@ -869,9 +1512,79 @@ components:
           type: string
           format: date-time
 
-    EventSummaryStub:
+    EventStatus:
+      type: string
+      enum: [draft, published, closed, completed, cancelled]
+
+    EventFormat:
+      type: string
+      enum: [in_person, online, hybrid]
+
+    CoverImage:
       type: object
-      required: [id, slug, title, status, starts_at, ends_at, timezone, city, format]
+      required: [thumb, card, full]
+      properties:
+        thumb:
+          type: string
+        card:
+          type: string
+        full:
+          type: string
+
+    PriceSummary:
+      type: object
+      required: [is_free]
+      properties:
+        is_free:
+          type: boolean
+        from:
+          type: integer
+          format: int64
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+
+    CategoryItem:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+
+    TagItem:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+
+    CategoryListResponse:
+      type: object
+      required: [categories, tags]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryItem"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/TagItem"
+
+    EventSummary:
+      type: object
+      required: [id, slug, title, status, starts_at, ends_at, timezone, city, format, price_summary, organization]
       properties:
         id:
           type: string
@@ -881,7 +1594,7 @@ components:
         title:
           type: string
         status:
-          type: string
+          $ref: "#/components/schemas/EventStatus"
         starts_at:
           type: string
           format: date-time
@@ -893,7 +1606,299 @@ components:
         city:
           type: string
         format:
+          $ref: "#/components/schemas/EventFormat"
+        cover_image:
+          allOf:
+            - $ref: "#/components/schemas/CoverImage"
+          nullable: true
+        price_summary:
+          $ref: "#/components/schemas/PriceSummary"
+        organization:
+          $ref: "#/components/schemas/OrganizationMiniProfile"
+
+    EventDetailResponse:
+      type: object
+      required: [id, slug, title, description, status, ever_published, starts_at, ends_at, timezone, city, format, tags, price_summary, organization, created_at, updated_at]
+      properties:
+        id:
           type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: "#/components/schemas/EventStatus"
+        ever_published:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        unpublished_by_admin_at:
+          type: string
+          format: date-time
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        city:
+          type: string
+        format:
+          $ref: "#/components/schemas/EventFormat"
+        category:
+          allOf:
+            - $ref: "#/components/schemas/CategoryItem"
+          nullable: true
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/TagItem"
+        venue_name:
+          type: string
+          nullable: true
+        venue_address:
+          type: string
+          nullable: true
+        online_url:
+          type: string
+          nullable: true
+        cover_image:
+          allOf:
+            - $ref: "#/components/schemas/CoverImage"
+          nullable: true
+        price_summary:
+          $ref: "#/components/schemas/PriceSummary"
+        organization:
+          $ref: "#/components/schemas/OrganizationMiniProfile"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    EventListResponse:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummary"
+        next_cursor:
+          type: string
+          nullable: true
+
+    CreateEventRequest:
+      type: object
+      required: [title, starts_at, ends_at, format]
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+          nullable: true
+        organization_name:
+          type: string
+          nullable: true
+        title:
+          type: string
+        slug:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        format:
+          $ref: "#/components/schemas/EventFormat"
+        venue_name:
+          type: string
+          nullable: true
+        venue_address:
+          type: string
+          nullable: true
+        online_url:
+          type: string
+          nullable: true
+        cover_image:
+          allOf:
+            - $ref: "#/components/schemas/CoverImage"
+          nullable: true
+
+    UpdateEventRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          nullable: true
+        slug:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        tags:
+          type: array
+          nullable: true
+          items:
+            type: string
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        timezone:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        format:
+          allOf:
+            - $ref: "#/components/schemas/EventFormat"
+          nullable: true
+        venue_name:
+          type: string
+          nullable: true
+        venue_address:
+          type: string
+          nullable: true
+        online_url:
+          type: string
+          nullable: true
+        cover_image:
+          allOf:
+            - $ref: "#/components/schemas/CoverImage"
+          nullable: true
+
+    PresignUploadRequest:
+      type: object
+      required: [content_type, content_length]
+      properties:
+        content_type:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        content_length:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 5242880
+
+    PresignUploadResponse:
+      type: object
+      required: [upload_url, method, headers, expires_at, cover_image]
+      properties:
+        upload_url:
+          type: string
+        method:
+          type: string
+          example: PUT
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+        cover_image:
+          $ref: "#/components/schemas/CoverImage"
+
+    LocalUploadStoredResponse:
+      type: object
+      required: [object_key, url, bytes]
+      properties:
+        object_key:
+          type: string
+        url:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+
+    AdminUnpublishRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          nullable: true
+
+    AdminEventItem:
+      type: object
+      required: [event, ever_published, created_at]
+      properties:
+        event:
+          $ref: "#/components/schemas/EventSummary"
+        ever_published:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        unpublished_by_admin_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    AdminEventListResponse:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminEventItem"
+        next_cursor:
+          type: string
+          nullable: true
+
+    AdminUserListResponse:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserProfile"
+        next_cursor:
+          type: string
+          nullable: true
 
     OrganizationPageResponse:
       type: object
@@ -921,7 +1926,7 @@ components:
           format: int64
         featured_event:
           allOf:
-            - $ref: "#/components/schemas/EventSummaryStub"
+            - $ref: "#/components/schemas/EventSummary"
           nullable: true
         my_follow:
           type: boolean

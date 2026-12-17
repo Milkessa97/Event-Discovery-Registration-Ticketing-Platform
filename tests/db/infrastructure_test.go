@@ -143,7 +143,10 @@ func TestDatabaseFoundation(t *testing.T) {
 	expectedTables := map[string][]string{
 		"core": {
 			"auth_identities",
+			"categories",
 			"email_login_codes",
+			"event_tags",
+			"events",
 			"organization_follows",
 			"organization_invitations",
 			"organization_members",
@@ -151,6 +154,7 @@ func TestDatabaseFoundation(t *testing.T) {
 			"outbox_events",
 			"refresh_tokens",
 			"schema_migrations",
+			"tags",
 			"users",
 		},
 		"ticketing":    {"idempotency_keys", "inbox_messages", "outbox_events", "schema_migrations"},

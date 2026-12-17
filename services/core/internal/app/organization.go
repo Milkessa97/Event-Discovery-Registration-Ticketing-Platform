@@ -28,6 +28,8 @@ type OrgRepo interface {
 	GetOrganizationBySlug(ctx context.Context, slug string) (domain.Organization, error)
 	UpdateOrganization(ctx context.Context, orgID, slug, name, description string, logoURL *string, updatedAt time.Time) (domain.Organization, error)
 	CountOrganizationFollowers(ctx context.Context, orgID string) (int64, error)
+	CountOrganizationUpcomingPublishedEvents(ctx context.Context, orgID string, now time.Time) (int64, error)
+	GetOrganizationFeaturedEvent(ctx context.Context, orgID string, now time.Time) (*domain.EventSummary, error)
 	IsUserFollowingOrganization(ctx context.Context, userID, orgID string) (bool, error)
 
 	InsertOrganizationMember(ctx context.Context, m domain.OrganizationMember) error
@@ -284,9 +286,23 @@ func (uc *OrgUseCase) GetOrganizationPage(ctx context.Context, viewerUserID, idO
 		return domain.OrganizationPage{}, err
 	}
 
+	now := uc.now()
 	followers, err := uc.repo.CountOrganizationFollowers(ctx, org.ID)
 	if err != nil {
 		return domain.OrganizationPage{}, err
+	}
+
+	upcoming, err := uc.repo.CountOrganizationUpcomingPublishedEvents(ctx, org.ID, now)
+	if err != nil {
+		return domain.OrganizationPage{}, err
+	}
+
+	featured, err := uc.repo.GetOrganizationFeaturedEvent(ctx, org.ID, now)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return domain.OrganizationPage{}, err
+	}
+	if errors.Is(err, domain.ErrNotFound) {
+		featured = nil
 	}
 
 	myFollow := false
@@ -300,7 +316,8 @@ func (uc *OrgUseCase) GetOrganizationPage(ctx context.Context, viewerUserID, idO
 	return domain.OrganizationPage{
 		Organization:  org,
 		FollowerCount: followers,
-		UpcomingCount: 0, // populated from core.events in P1.3
+		UpcomingCount: upcoming,
+		FeaturedEvent: featured,
 		MyFollow:      myFollow,
 	}, nil
 }

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/core.event.published.v1.json",
+  "title": "core.event.published.v1",
+  "description": "Emitted when an organizer publishes an event in core.",
+  "type": "object",
+  "required": ["id", "type", "source", "time", "subject", "schema_version", "correlation_id", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "core.event.published" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": [
+        "event_id",
+        "organization_id",
+        "slug",
+        "title",
+        "status",
+        "starts_at",
+        "ends_at",
+        "timezone",
+        "city",
+        "format",
+        "category_slug",
+        "categories",
+        "is_free",
+        "published_at"
+      ],
+      "properties": {
+        "event_id": { "type": "string", "format": "uuid" },
+        "organization_id": { "type": "string", "format": "uuid" },
+        "slug": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "status": { "type": "string", "const": "published" },
+        "starts_at": { "type": "string", "format": "date-time" },
+        "ends_at": { "type": "string", "format": "date-time" },
+        "timezone": { "type": "string", "minLength": 1 },
+        "city": { "type": "string" },
+        "format": { "type": "string", "enum": ["in_person", "online", "hybrid"] },
+        "category_slug": { "type": ["string", "null"] },
+        "categories": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "is_free": { "type": "boolean" },
+        "published_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

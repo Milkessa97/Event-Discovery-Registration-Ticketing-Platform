@@ -37,6 +37,26 @@ func (q *Queries) CountOrganizationOwners(ctx context.Context, organizationID pg
 	return owner_count, err
 }
 
+const countOrganizationUpcomingPublishedEvents = `-- name: CountOrganizationUpcomingPublishedEvents :one
+SELECT count(*)::bigint AS upcoming_count
+FROM events
+WHERE organization_id = $1
+  AND status = 'published'
+  AND ends_at >= $2
+`
+
+type CountOrganizationUpcomingPublishedEventsParams struct {
+	OrganizationID pgtype.UUID        `json:"organization_id"`
+	EndsAt         pgtype.Timestamptz `json:"ends_at"`
+}
+
+func (q *Queries) CountOrganizationUpcomingPublishedEvents(ctx context.Context, arg CountOrganizationUpcomingPublishedEventsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countOrganizationUpcomingPublishedEvents, arg.OrganizationID, arg.EndsAt)
+	var upcoming_count int64
+	err := row.Scan(&upcoming_count)
+	return upcoming_count, err
+}
+
 const deleteOrganizationFollow = `-- name: DeleteOrganizationFollow :execrows
 DELETE FROM organization_follows
 WHERE user_id = $1 AND organization_id = $2
@@ -186,6 +206,68 @@ func (q *Queries) GetOrganizationBySlug(ctx context.Context, slug string) (Organ
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getOrganizationFeaturedEvent = `-- name: GetOrganizationFeaturedEvent :one
+SELECT e.id, e.organization_id, e.slug, e.title, e.status, e.starts_at, e.ends_at,
+       e.timezone, e.city, e.format, e.cover_image,
+       o.slug AS org_slug, o.name AS org_name, o.logo_url AS org_logo_url, o.verified AS org_verified
+FROM events e
+JOIN organizations o ON o.id = e.organization_id
+WHERE e.organization_id = $1
+  AND e.status = 'published'
+ORDER BY
+    CASE WHEN e.ends_at >= $2 THEN 0 ELSE 1 END ASC,
+    CASE WHEN e.ends_at >= $2 THEN e.starts_at END ASC,
+    CASE WHEN e.ends_at < $2 THEN e.starts_at END DESC,
+    e.id ASC
+LIMIT 1
+`
+
+type GetOrganizationFeaturedEventParams struct {
+	OrganizationID pgtype.UUID        `json:"organization_id"`
+	EndsAt         pgtype.Timestamptz `json:"ends_at"`
+}
+
+type GetOrganizationFeaturedEventRow struct {
+	ID             pgtype.UUID        `json:"id"`
+	OrganizationID pgtype.UUID        `json:"organization_id"`
+	Slug           string             `json:"slug"`
+	Title          string             `json:"title"`
+	Status         string             `json:"status"`
+	StartsAt       pgtype.Timestamptz `json:"starts_at"`
+	EndsAt         pgtype.Timestamptz `json:"ends_at"`
+	Timezone       string             `json:"timezone"`
+	City           string             `json:"city"`
+	Format         string             `json:"format"`
+	CoverImage     []byte             `json:"cover_image"`
+	OrgSlug        string             `json:"org_slug"`
+	OrgName        string             `json:"org_name"`
+	OrgLogoUrl     pgtype.Text        `json:"org_logo_url"`
+	OrgVerified    bool               `json:"org_verified"`
+}
+
+func (q *Queries) GetOrganizationFeaturedEvent(ctx context.Context, arg GetOrganizationFeaturedEventParams) (GetOrganizationFeaturedEventRow, error) {
+	row := q.db.QueryRow(ctx, getOrganizationFeaturedEvent, arg.OrganizationID, arg.EndsAt)
+	var i GetOrganizationFeaturedEventRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.Slug,
+		&i.Title,
+		&i.Status,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.Timezone,
+		&i.City,
+		&i.Format,
+		&i.CoverImage,
+		&i.OrgSlug,
+		&i.OrgName,
+		&i.OrgLogoUrl,
+		&i.OrgVerified,
 	)
 	return i, err
 }

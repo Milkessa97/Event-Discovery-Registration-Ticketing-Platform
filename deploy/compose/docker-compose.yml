@@ -100,8 +100,12 @@ services:
       JWT_KEY_ID: ${JWT_KEY_ID:-core-ed25519-1}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      UPLOAD_DIR: /var/lib/core/uploads
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://127.0.0.1:8080}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32,::1/128,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
+    volumes:
+      - core_uploads:/var/lib/core/uploads
     # Internal-only (:8080); external traffic enters through nginx on GATEWAY_PORT (8080).
     depends_on:
       postgres:
@@ -168,3 +172,4 @@ services:
 volumes:
   pgdata: {}
   rabbitmqdata: {}
+  core_uploads: {}

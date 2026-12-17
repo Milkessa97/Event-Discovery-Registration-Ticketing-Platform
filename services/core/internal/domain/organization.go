@@ -9,10 +9,11 @@ import (
 	"time"
 )
 
-// Additional organization-scoped domain errors mapped cleanly to HTTP ProblemError responses.
+// Additional authorization and domain state errors mapped cleanly to HTTP ProblemError responses.
 var (
-	ErrForbidden = errors.New("forbidden")
-	ErrConflict  = errors.New("conflict")
+	ErrUnauthorized = errors.New("unauthorized")
+	ErrForbidden    = errors.New("forbidden")
+	ErrConflict     = errors.New("conflict")
 )
 
 // ConflictError attaches a stable machine-readable error code (e.g. "last_owner", "slug_taken")
@@ -120,6 +121,7 @@ type OrganizationPage struct {
 	Organization  Organization
 	FollowerCount int64
 	UpcomingCount int64
+	FeaturedEvent *EventSummary
 	MyFollow      bool
 }
 

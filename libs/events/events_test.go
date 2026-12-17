@@ -14,10 +14,10 @@ import (
 func TestEnvelope_ValidateAndJSON(t *testing.T) {
 	env := events.Envelope{
 		ID:            "11111111-1111-4111-8111-111111111111",
-		Type:          "skeleton.ping",
+		Type:          "core.event.published",
 		Source:        "core-service",
 		Time:          time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC),
-		Subject:       "skeleton:1",
+		Subject:       "event:1",
 		SchemaVersion: 1,
 		CorrelationID: "corr-1",
 		Data:          json.RawMessage(`{"message":"hello"}`),
@@ -39,10 +39,10 @@ func TestEnvelope_ValidateAndJSON(t *testing.T) {
 func TestEnvelope_ValidateRejectsMissingFields(t *testing.T) {
 	base := events.Envelope{
 		ID:            "11111111-1111-4111-8111-111111111111",
-		Type:          "skeleton.ping",
+		Type:          "core.event.published",
 		Source:        "core-service",
 		Time:          time.Now().UTC(),
-		Subject:       "skeleton:1",
+		Subject:       "event:1",
 		SchemaVersion: 1,
 		CorrelationID: "corr-1",
 		Data:          json.RawMessage(`{}`),

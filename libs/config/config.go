@@ -30,6 +30,8 @@ type ServiceConfig struct {
 	GoogleClientID    string
 	CookieSecure      bool
 	AppBaseURL        string
+	PublicBaseURL     string
+	UploadDir         string
 	AllowedOrigins    []string
 	TrustedProxies    []string
 	LogLevel          string
@@ -76,6 +78,8 @@ func Load(defaultServiceName string) (ServiceConfig, error) {
 		GoogleClientID:    strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
 		CookieSecure:      strings.EqualFold(envOrDefault("COOKIE_SECURE", cookieSecureDefault), "true"),
 		AppBaseURL:        envOrDefault("APP_BASE_URL", "http://localhost:3000"),
+		PublicBaseURL:     envOrDefault("PUBLIC_BASE_URL", "http://localhost:8080"),
+		UploadDir:         envOrDefault("UPLOAD_DIR", "./tmp/uploads"),
 		AllowedOrigins:    splitCSV(envOrDefault("ALLOWED_ORIGINS", defaultOrigins)),
 		TrustedProxies:    splitCSV(envOrDefault("TRUSTED_PROXIES", defaultProxies)),
 		LogLevel:          envOrDefault("LOG_LEVEL", "info"),

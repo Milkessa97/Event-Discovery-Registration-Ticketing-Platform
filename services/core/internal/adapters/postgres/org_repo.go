@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -82,6 +83,14 @@ func (s *OrgStore) UpdateOrganization(ctx context.Context, orgID, slug, name, de
 
 func (s *OrgStore) CountOrganizationFollowers(ctx context.Context, orgID string) (int64, error) {
 	return (&orgTxRepo{q: s.q}).CountOrganizationFollowers(ctx, orgID)
+}
+
+func (s *OrgStore) CountOrganizationUpcomingPublishedEvents(ctx context.Context, orgID string, now time.Time) (int64, error) {
+	return (&orgTxRepo{q: s.q}).CountOrganizationUpcomingPublishedEvents(ctx, orgID, now)
+}
+
+func (s *OrgStore) GetOrganizationFeaturedEvent(ctx context.Context, orgID string, now time.Time) (*domain.EventSummary, error) {
+	return (&orgTxRepo{q: s.q}).GetOrganizationFeaturedEvent(ctx, orgID, now)
 }
 
 func (s *OrgStore) IsUserFollowingOrganization(ctx context.Context, userID, orgID string) (bool, error) {
@@ -271,6 +280,40 @@ func (r *orgTxRepo) CountOrganizationFollowers(ctx context.Context, orgID string
 		return 0, domain.ErrNotFound
 	}
 	return r.q.CountOrganizationFollowers(ctx, oid)
+}
+
+func (r *orgTxRepo) CountOrganizationUpcomingPublishedEvents(ctx context.Context, orgID string, now time.Time) (int64, error) {
+	oid, err := toPGUUID(orgID)
+	if err != nil {
+		return 0, domain.ErrNotFound
+	}
+	return r.q.CountOrganizationUpcomingPublishedEvents(ctx, sqlcdb.CountOrganizationUpcomingPublishedEventsParams{
+		OrganizationID: oid,
+		EndsAt:         toPGTime(now),
+	})
+}
+
+func (r *orgTxRepo) GetOrganizationFeaturedEvent(ctx context.Context, orgID string, now time.Time) (*domain.EventSummary, error) {
+	oid, err := toPGUUID(orgID)
+	if err != nil {
+		return nil, domain.ErrNotFound
+	}
+	row, err := r.q.GetOrganizationFeaturedEvent(ctx, sqlcdb.GetOrganizationFeaturedEventParams{
+		OrganizationID: oid,
+		EndsAt:         toPGTime(now),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrNotFound
+		}
+		return nil, err
+	}
+	summary := mapSummaryFields(
+		row.ID, row.OrganizationID, row.Slug, row.Title, row.Status,
+		row.StartsAt, row.EndsAt, row.Timezone, row.City, row.Format,
+		row.CoverImage, row.OrgSlug, row.OrgName, row.OrgLogoUrl, row.OrgVerified,
+	)
+	return &summary, nil
 }
 
 func (r *orgTxRepo) IsUserFollowingOrganization(ctx context.Context, userID, orgID string) (bool, error) {
@@ -674,4 +717,54 @@ func mapPGOrgError(err error) error {
 		}
 	}
 	return err
+}
+
+func mapSummaryFields(
+	id, orgID pgtype.UUID,
+	slug, title, status string,
+	startsAt, endsAt pgtype.Timestamptz,
+	timezone, city, format string,
+	coverJSON []byte,
+	orgSlug, orgName string,
+	orgLogoURL pgtype.Text,
+	orgVerified bool,
+) domain.EventSummary {
+	return domain.EventSummary{
+		ID:           fromPGUUID(id),
+		Slug:         slug,
+		Title:        title,
+		Status:       domain.EventStatus(status),
+		StartsAt:     startsAt.Time.UTC(),
+		EndsAt:       endsAt.Time.UTC(),
+		Timezone:     timezone,
+		City:         city,
+		Format:       domain.EventFormat(format),
+		CoverImage:   unmarshalCoverImage(coverJSON),
+		PriceSummary: domain.PriceSummary{IsFree: true},
+		Organization: domain.Organization{
+			ID:       fromPGUUID(orgID),
+			Slug:     orgSlug,
+			Name:     orgName,
+			LogoURL:  fromPGText(orgLogoURL),
+			Verified: orgVerified,
+		},
+	}
+}
+
+func marshalCoverImage(img *domain.CoverImage) ([]byte, error) {
+	if img == nil {
+		return nil, nil
+	}
+	return json.Marshal(img)
+}
+
+func unmarshalCoverImage(raw []byte) *domain.CoverImage {
+	if len(raw) == 0 {
+		return nil
+	}
+	var img domain.CoverImage
+	if err := json.Unmarshal(raw, &img); err != nil {
+		return nil
+	}
+	return &img
 }

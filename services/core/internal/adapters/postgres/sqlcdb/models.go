@@ -16,6 +16,13 @@ type AuthIdentity struct {
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 }
 
+type Category struct {
+	ID        pgtype.UUID        `json:"id"`
+	Slug      string             `json:"slug"`
+	Name      string             `json:"name"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type EmailLoginCode struct {
 	ID          pgtype.UUID        `json:"id"`
 	Email       string             `json:"email"`
@@ -25,6 +32,36 @@ type EmailLoginCode struct {
 	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
 	ConsumedAt  pgtype.Timestamptz `json:"consumed_at"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type Event struct {
+	ID                   pgtype.UUID        `json:"id"`
+	OrganizationID       pgtype.UUID        `json:"organization_id"`
+	Slug                 string             `json:"slug"`
+	Title                string             `json:"title"`
+	Description          string             `json:"description"`
+	CategoryID           pgtype.UUID        `json:"category_id"`
+	Status               string             `json:"status"`
+	EverPublished        bool               `json:"ever_published"`
+	PublishedAt          pgtype.Timestamptz `json:"published_at"`
+	UnpublishedByAdminAt pgtype.Timestamptz `json:"unpublished_by_admin_at"`
+	StartsAt             pgtype.Timestamptz `json:"starts_at"`
+	EndsAt               pgtype.Timestamptz `json:"ends_at"`
+	Timezone             string             `json:"timezone"`
+	City                 string             `json:"city"`
+	Format               string             `json:"format"`
+	VenueName            pgtype.Text        `json:"venue_name"`
+	VenueAddress         pgtype.Text        `json:"venue_address"`
+	OnlineUrl            pgtype.Text        `json:"online_url"`
+	CoverImage           []byte             `json:"cover_image"`
+	CreatedBy            pgtype.UUID        `json:"created_by"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+}
+
+type EventTag struct {
+	EventID pgtype.UUID `json:"event_id"`
+	TagID   pgtype.UUID `json:"tag_id"`
 }
 
 type Organization struct {
@@ -89,6 +126,13 @@ type RefreshToken struct {
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 	RotatedAt pgtype.Timestamptz `json:"rotated_at"`
 	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type Tag struct {
+	ID        pgtype.UUID        `json:"id"`
+	Slug      string             `json:"slug"`
+	Name      string             `json:"name"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 

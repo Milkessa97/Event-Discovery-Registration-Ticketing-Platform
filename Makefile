@@ -1,6 +1,7 @@
 .PHONY: help up down logs reset migrate migrate-down seed gen lint test validate-contracts check-gen check
 
 GO_FILES := $(wildcard *.go libs/*/*.go libs/*/*/*.go services/*/*.go services/*/*/*.go services/*/*/*/*.go services/*/*/*/*/*.go services/*/*/*/*/*/*.go services/*/*/*/*/*/*/*.go tests/*/*.go tools/*/*.go gen/*/*.go gen/*/*/*.go gen/*/*/*/*.go gen/*/*/*/*/*.go)
+PROTO_FILES := $(wildcard contracts/proto/*.proto contracts/proto/*/*.proto contracts/proto/*/*/*.proto)
 export GOLANGCI_LINT_CACHE ?= $(CURDIR)/tmp/golangci-lint
 export BUF_CACHE_DIR ?= $(CURDIR)/tmp/buf
 
@@ -34,11 +35,14 @@ migrate-down:
 	$(BASH) tools/migrate.sh down 1
 
 seed:
-	@echo "TODO(P1): run seed script once tools/seed is added"
+	go run ./tools/seed
 
 gen:
+ifneq ($(strip $(PROTO_FILES)),)
 	buf generate
-	oapi-codegen --config contracts/openapi/skeleton/oapi-codegen.yaml contracts/openapi/skeleton/v1.yaml
+else
+	@echo "gen: no .proto files yet; skipping buf generate"
+endif
 	oapi-codegen --config contracts/openapi/core/oapi-codegen.yaml contracts/openapi/core/v1.yaml
 	sqlc generate -f services/core/sqlc.yaml
 	sqlc generate -f services/ticketing/sqlc.yaml
@@ -59,7 +63,11 @@ else
 endif
 
 validate-contracts:
+ifneq ($(strip $(PROTO_FILES)),)
 	buf lint
+else
+	@echo "validate-contracts: no .proto files yet; skipping buf lint"
+endif
 	sqlc compile -f services/core/sqlc.yaml
 	sqlc compile -f services/ticketing/sqlc.yaml
 

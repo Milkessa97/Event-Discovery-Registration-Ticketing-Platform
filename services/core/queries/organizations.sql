@@ -160,3 +160,25 @@ WHERE of.user_id = $1
   AND (sqlc.narg('after_id')::uuid IS NULL OR o.id > sqlc.narg('after_id')::uuid)
 ORDER BY o.id ASC
 LIMIT $2;
+
+-- name: CountOrganizationUpcomingPublishedEvents :one
+SELECT count(*)::bigint AS upcoming_count
+FROM events
+WHERE organization_id = $1
+  AND status = 'published'
+  AND ends_at >= $2;
+
+-- name: GetOrganizationFeaturedEvent :one
+SELECT e.id, e.organization_id, e.slug, e.title, e.status, e.starts_at, e.ends_at,
+       e.timezone, e.city, e.format, e.cover_image,
+       o.slug AS org_slug, o.name AS org_name, o.logo_url AS org_logo_url, o.verified AS org_verified
+FROM events e
+JOIN organizations o ON o.id = e.organization_id
+WHERE e.organization_id = $1
+  AND e.status = 'published'
+ORDER BY
+    CASE WHEN e.ends_at >= $2 THEN 0 ELSE 1 END ASC,
+    CASE WHEN e.ends_at >= $2 THEN e.starts_at END ASC,
+    CASE WHEN e.ends_at < $2 THEN e.starts_at END DESC,
+    e.id ASC
+LIMIT 1;

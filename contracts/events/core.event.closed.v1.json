@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/core.event.closed.v1.json",
+  "title": "core.event.closed.v1",
+  "description": "Emitted when event registration is closed in core.",
+  "type": "object",
+  "required": ["id", "type", "source", "time", "subject", "schema_version", "correlation_id", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "core.event.closed" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": [
+        "event_id",
+        "organization_id",
+        "slug",
+        "title",
+        "status",
+        "starts_at",
+        "city",
+        "is_free",
+        "closed_at"
+      ],
+      "properties": {
+        "event_id": { "type": "string", "format": "uuid" },
+        "organization_id": { "type": "string", "format": "uuid" },
+        "slug": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "status": { "type": "string", "const": "closed" },
+        "starts_at": { "type": "string", "format": "date-time" },
+        "city": { "type": "string" },
+        "is_free": { "type": "boolean" },
+        "closed_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

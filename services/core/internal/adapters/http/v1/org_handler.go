@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -27,13 +28,15 @@ var _ corev1.ServerInterface = (*CoreHandler)(nil)
 type CoreHandler struct {
 	*AuthHandler
 	*OrgHandler
+	*EventHandler
 }
 
 // NewCoreHandler constructs a CoreHandler from its modular domain handlers.
-func NewCoreHandler(authH *AuthHandler, orgH *OrgHandler) *CoreHandler {
+func NewCoreHandler(authH *AuthHandler, orgH *OrgHandler, eventH *EventHandler) *CoreHandler {
 	return &CoreHandler{
-		AuthHandler: authH,
-		OrgHandler:  orgH,
+		AuthHandler:  authH,
+		OrgHandler:   orgH,
+		EventHandler: eventH,
 	}
 }
 
@@ -159,7 +162,7 @@ func (h *OrgHandler) GetOrganization(c *gin.Context, id string) {
 		Verified:      page.Organization.Verified,
 		FollowerCount: page.FollowerCount,
 		UpcomingCount: page.UpcomingCount,
-		FeaturedEvent: nil, // populated in P1.3 once events table exists
+		FeaturedEvent: mapEventSummaryPtr(page.FeaturedEvent),
 		MyFollow:      page.MyFollow,
 	})
 }
@@ -376,12 +379,18 @@ func (h *OrgHandler) UnfollowOrganization(c *gin.Context, id corev1.OrgIDParam) 
 }
 
 func (h *OrgHandler) writeError(c *gin.Context, logMsg string, err error) {
+	writeCoreDomainError(c, h.logger, logMsg, err)
+}
+
+func writeCoreDomainError(c *gin.Context, logger *slog.Logger, logMsg string, err error) {
 	var rlErr *domain.RateLimitError
 	var conflictErr *domain.ConflictError
 	switch {
 	case errors.As(err, &rlErr):
 		c.Header("Retry-After", strconv.Itoa(max(1, int(rlErr.RetryAfter.Seconds()))))
 		httpx.WriteProblem(c, http.StatusTooManyRequests, "rate_limited", "Too many requests", "Please wait before trying again")
+	case errors.Is(err, domain.ErrUnauthorized):
+		httpx.WriteProblem(c, http.StatusUnauthorized, "unauthorized", "Unauthorized", "Authentication required")
 	case errors.As(err, &conflictErr):
 		httpx.WriteProblem(c, http.StatusConflict, conflictErr.Code, "Conflict", conflictErr.Message)
 	case errors.Is(err, domain.ErrConflict):
@@ -393,7 +402,7 @@ func (h *OrgHandler) writeError(c *gin.Context, logMsg string, err error) {
 	case errors.Is(err, domain.ErrNotFound):
 		httpx.WriteProblem(c, http.StatusNotFound, "not_found", "Resource not found", "The requested resource does not exist")
 	default:
-		h.logger.ErrorContext(c.Request.Context(), logMsg, slog.Any("error", err))
+		logger.ErrorContext(c.Request.Context(), logMsg, slog.Any("error", err))
 		httpx.WriteProblem(c, http.StatusInternalServerError, "internal_error", "Internal server error", "An unexpected error occurred")
 	}
 }
@@ -448,7 +457,16 @@ func computeOrgETag(page domain.OrganizationPage, authenticated bool) string {
 	if page.Organization.LogoURL != nil {
 		logo = *page.Organization.LogoURL
 	}
-	raw := fmt.Sprintf("%s|%s|%s|%s|%s|%t|%d|%d|%t|%t",
+	featuredKey := ""
+	if page.FeaturedEvent != nil {
+		featuredKey = fmt.Sprintf("%s|%s|%s|%s",
+			page.FeaturedEvent.ID,
+			page.FeaturedEvent.Slug,
+			page.FeaturedEvent.Title,
+			page.FeaturedEvent.StartsAt.UTC().Format(time.RFC3339Nano),
+		)
+	}
+	raw := fmt.Sprintf("%s|%s|%s|%s|%s|%t|%d|%d|%s|%t|%t",
 		page.Organization.ID,
 		page.Organization.Slug,
 		page.Organization.Name,
@@ -457,6 +475,7 @@ func computeOrgETag(page domain.OrganizationPage, authenticated bool) string {
 		page.Organization.Verified,
 		page.FollowerCount,
 		page.UpcomingCount,
+		featuredKey,
 		page.MyFollow,
 		authenticated,
 	)

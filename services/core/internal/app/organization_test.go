@@ -123,6 +123,14 @@ func (m *memOrgRepo) CountOrganizationFollowers(_ context.Context, orgID string)
 	return count, nil
 }
 
+func (m *memOrgRepo) CountOrganizationUpcomingPublishedEvents(_ context.Context, _ string, _ time.Time) (int64, error) {
+	return 0, nil
+}
+
+func (m *memOrgRepo) GetOrganizationFeaturedEvent(_ context.Context, _ string, _ time.Time) (*domain.EventSummary, error) {
+	return nil, domain.ErrNotFound
+}
+
 func (m *memOrgRepo) IsUserFollowingOrganization(_ context.Context, userID, orgID string) (bool, error) {
 	_, ok := m.st.follows[userID+":"+orgID]
 	return ok, nil

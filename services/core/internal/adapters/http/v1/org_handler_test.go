@@ -132,6 +132,14 @@ func (m *testOrgMemRepo) CountOrganizationFollowers(_ context.Context, orgID str
 	return c, nil
 }
 
+func (m *testOrgMemRepo) CountOrganizationUpcomingPublishedEvents(_ context.Context, _ string, _ time.Time) (int64, error) {
+	return 0, nil
+}
+
+func (m *testOrgMemRepo) GetOrganizationFeaturedEvent(_ context.Context, _ string, _ time.Time) (*domain.EventSummary, error) {
+	return nil, domain.ErrNotFound
+}
+
 func (m *testOrgMemRepo) IsUserFollowingOrganization(_ context.Context, userID, orgID string) (bool, error) {
 	_, ok := m.st.follows[userID+":"+orgID]
 	return ok, nil
@@ -340,7 +348,7 @@ func TestOrgHandler_HTTPAuthorizationETagAndInvitePrivacy(t *testing.T) {
 	router.Use(httpx.RequestLogger(logger))
 	corev1.RegisterHandlersWithOptions(
 		router,
-		httpv1.NewCoreHandler(nil, httpv1.NewOrgHandler(orgUC, logger)),
+		httpv1.NewCoreHandler(nil, httpv1.NewOrgHandler(orgUC, logger), nil),
 		corev1.GinServerOptions{
 			Middlewares: []corev1.MiddlewareFunc{
 				corev1.MiddlewareFunc(authn.OptionalAuth(verifier)),

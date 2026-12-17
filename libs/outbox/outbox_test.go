@@ -29,8 +29,8 @@ func TestInsert_ValidatesAndWritesSQL(t *testing.T) {
 	exec := &stubExecer{}
 	err := outbox.Insert(context.Background(), exec, outbox.Record{
 		ID:            "11111111-1111-4111-8111-111111111111",
-		EventType:     "skeleton.ping",
-		Subject:       "skeleton:1",
+		EventType:     "core.event.published",
+		Subject:       "event:1",
 		CorrelationID: "corr-1",
 		Payload:       json.RawMessage(`{"message":"hi"}`),
 	})
@@ -43,7 +43,7 @@ func TestInsert_ValidatesAndWritesSQL(t *testing.T) {
 func TestInsert_RejectsInvalidRecord(t *testing.T) {
 	exec := &stubExecer{}
 	err := outbox.Insert(context.Background(), exec, outbox.Record{
-		EventType: "skeleton.ping",
+		EventType: "core.event.published",
 	})
 	require.Error(t, err)
 	require.False(t, exec.called)
