@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -132,4 +133,71 @@ func TestMaxBodyBytes_RejectsOversizedBody(t *testing.T) {
 	wTooBig := httptest.NewRecorder()
 	r.ServeHTTP(wTooBig, httptest.NewRequest(http.MethodPost, "/limit", strings.NewReader(strings.Repeat("x", 64))))
 	require.Equal(t, http.StatusRequestEntityTooLarge, wTooBig.Code)
+}
+
+func TestRequestLoggerAndRecovery_RedactInvitationTokens(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+
+	r := gin.New()
+	r.Use(httpx.CorrelationID())
+	r.Use(httpx.RequestLogger(logger))
+	r.Use(httpx.Recovery(logger))
+	r.GET("/v1/invitations/:token", func(c *gin.Context) {
+		c.Status(http.StatusOK)
+	})
+	r.POST("/v1/invitations/:token/accept", func(c *gin.Context) {
+		panic("boom")
+	})
+
+	secretA := "super-secret-invite-token-alpha"
+	secretB := "super-secret-invite-token-beta"
+	secret404 := "super-secret-invite-token-404"
+
+	w1 := httptest.NewRecorder()
+	r.ServeHTTP(w1, httptest.NewRequest(http.MethodGet, "/v1/invitations/"+secretA, nil))
+	require.Equal(t, http.StatusOK, w1.Code)
+
+	w2 := httptest.NewRecorder()
+	r.ServeHTTP(w2, httptest.NewRequest(http.MethodPost, "/v1/invitations/"+secretB+"/accept", nil))
+	require.Equal(t, http.StatusInternalServerError, w2.Code)
+
+	w3 := httptest.NewRecorder()
+	r.ServeHTTP(w3, httptest.NewRequest(http.MethodGet, "/v1/invitations/"+secret404, nil))
+	require.Equal(t, http.StatusOK, w3.Code)
+
+	w4 := httptest.NewRecorder()
+	r.ServeHTTP(w4, httptest.NewRequest(http.MethodGet, "/v1/invitations/"+secret404+"/unknown-subpath", nil))
+	require.Equal(t, http.StatusNotFound, w4.Code)
+
+	logs := logBuf.String()
+	require.NotContains(t, logs, secretA)
+	require.NotContains(t, logs, secretB)
+	require.NotContains(t, logs, secret404)
+	require.Contains(t, logs, "/v1/invitations/:token")
+	require.Contains(t, logs, "/v1/invitations/:redacted")
+}
+
+func TestParamErrorHandler_WritesProblemErrorAndNoStore(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(httpx.CorrelationID())
+	handler := httpx.ParamErrorHandler()
+	r.GET("/items/:id", func(c *gin.Context) {
+		handler(c, errors.New("invalid UUID parameter"), http.StatusBadRequest)
+	})
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/items/not-a-uuid", nil)
+	req.Header.Set(httpx.CorrelationIDHeader, "param-corr-1")
+	r.ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusBadRequest, w.Code)
+	require.Contains(t, w.Header().Get("Cache-Control"), "no-store")
+	var prob httpx.ProblemError
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &prob))
+	require.Equal(t, "validation_error", prob.Type)
+	require.Equal(t, http.StatusBadRequest, prob.Status)
+	require.Equal(t, "param-corr-1", prob.CorrelationID)
 }

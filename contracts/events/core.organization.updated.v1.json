@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/core.organization.updated.v1.json",
+  "title": "core.organization.updated.v1",
+  "description": "Emitted when an organization's profile metadata or slug is updated.",
+  "type": "object",
+  "required": ["id", "type", "source", "time", "subject", "schema_version", "correlation_id", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "core.organization.updated" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": ["organization_id", "slug", "name", "verified", "updated_at"],
+      "properties": {
+        "organization_id": { "type": "string", "format": "uuid" },
+        "slug": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "verified": { "type": "boolean" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

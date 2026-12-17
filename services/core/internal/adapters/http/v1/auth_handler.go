@@ -22,8 +22,6 @@ import (
 
 const refreshCookieName = "refresh_token"
 
-var _ corev1.ServerInterface = (*AuthHandler)(nil)
-
 // AuthHandler exposes core's P1.1 authentication, JWKS, and user profile endpoints.
 type AuthHandler struct {
 	uc             *app.AuthUseCase
@@ -276,6 +274,14 @@ func mustPrincipal(c *gin.Context) (authn.Principal, bool) {
 	p, ok := authn.PrincipalFromGin(c)
 	if !ok || p.UserID == "" {
 		httpx.WriteProblem(c, http.StatusUnauthorized, "unauthorized", "Authentication required", "Missing or invalid Bearer token")
+		return authn.Principal{}, false
+	}
+	return p, true
+}
+
+func optionalPrincipal(c *gin.Context) (authn.Principal, bool) {
+	p, ok := authn.PrincipalFromGin(c)
+	if !ok || p.UserID == "" {
 		return authn.Principal{}, false
 	}
 	return p, true

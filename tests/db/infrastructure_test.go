@@ -141,7 +141,18 @@ func TestDatabaseFoundation(t *testing.T) {
 	env := startPostgres(t)
 
 	expectedTables := map[string][]string{
-		"core":         {"auth_identities", "email_login_codes", "outbox_events", "refresh_tokens", "schema_migrations", "users"},
+		"core": {
+			"auth_identities",
+			"email_login_codes",
+			"organization_follows",
+			"organization_invitations",
+			"organization_members",
+			"organizations",
+			"outbox_events",
+			"refresh_tokens",
+			"schema_migrations",
+			"users",
+		},
 		"ticketing":    {"idempotency_keys", "inbox_messages", "outbox_events", "schema_migrations"},
 		"payment":      {"idempotency_keys", "inbox_messages", "outbox_events", "schema_migrations"},
 		"notification": {"inbox_messages", "schema_migrations"},

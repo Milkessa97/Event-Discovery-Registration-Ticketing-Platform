@@ -14,6 +14,8 @@ import (
 	"net/textproto"
 	"strings"
 	"time"
+
+	"event-platform/services/core/internal/domain"
 )
 
 // SMTPConfig holds settings for local Mailpit or production SMTP relays.
@@ -37,6 +39,16 @@ var loginCodeTmpl = template.Must(template.New("login_code").Parse(`<!DOCTYPE ht
   <p>Use this 6-digit code to finish signing in. It expires in {{.Minutes}} minutes.</p>
   <p style="font-size: 28px; font-weight: bold; letter-spacing: 6px; margin: 20px 0;">{{.Code}}</p>
   <p style="color: #6b7280; font-size: 13px;">If you did not request this code, you can ignore this email.</p>
+</body>
+</html>`))
+
+var inviteTmpl = template.Must(template.New("org_invite").Parse(`<!DOCTYPE html>
+<html>
+<body style="font-family: sans-serif; color: #111827; line-height: 1.5;">
+  <h2 style="margin-bottom: 8px;">Team invitation: {{.OrgName}}</h2>
+  <p>You have been invited to join <strong>{{.OrgName}}</strong> as <strong>{{.Role}}</strong>.</p>
+  <p style="margin: 20px 0;"><a href="{{.InviteURL}}" style="display: inline-block; padding: 10px 18px; background: #111827; color: #ffffff; text-decoration: none; border-radius: 6px;">Accept invitation</a></p>
+  <p style="color: #6b7280; font-size: 13px;">This invitation expires on {{.ExpiresAt}}. Sign in using the invited email address to accept it.</p>
 </body>
 </html>`))
 
@@ -70,6 +82,37 @@ func (m *SMTPMailer) SendLoginCode(ctx context.Context, toEmail, code string, tt
 	}
 
 	msg := buildMIME(m.cfg.From, toEmail, "Your event platform sign-in code", body.String())
+	return m.send(ctx, toEmail, msg)
+}
+
+// SendOrganizationInvitation renders and emails a team invitation link outside any DB transaction.
+func (m *SMTPMailer) SendOrganizationInvitation(
+	ctx context.Context,
+	toEmail, orgName string,
+	role domain.OrgRole,
+	inviteURL string,
+	expiresAt time.Time,
+) error {
+	if strings.TrimSpace(m.cfg.Host) == "" {
+		return errors.New("SMTP_HOST is required to send emails")
+	}
+
+	var body bytes.Buffer
+	if err := inviteTmpl.Execute(&body, struct {
+		OrgName   string
+		Role      string
+		InviteURL string
+		ExpiresAt string
+	}{
+		OrgName:   orgName,
+		Role:      string(role),
+		InviteURL: inviteURL,
+		ExpiresAt: expiresAt.UTC().Format("2006-01-02 15:04 UTC"),
+	}); err != nil {
+		return fmt.Errorf("render invitation email: %w", err)
+	}
+
+	msg := buildMIME(m.cfg.From, toEmail, "You're invited to "+orgName, body.String())
 	return m.send(ctx, toEmail, msg)
 }
 

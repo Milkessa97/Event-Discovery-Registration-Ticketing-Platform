@@ -29,6 +29,7 @@ type ServiceConfig struct {
 	JWTKeyID          string
 	GoogleClientID    string
 	CookieSecure      bool
+	AppBaseURL        string
 	AllowedOrigins    []string
 	TrustedProxies    []string
 	LogLevel          string
@@ -74,6 +75,7 @@ func Load(defaultServiceName string) (ServiceConfig, error) {
 		JWTKeyID:          envOrDefault("JWT_KEY_ID", "core-ed25519-1"),
 		GoogleClientID:    strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
 		CookieSecure:      strings.EqualFold(envOrDefault("COOKIE_SECURE", cookieSecureDefault), "true"),
+		AppBaseURL:        envOrDefault("APP_BASE_URL", "http://localhost:3000"),
 		AllowedOrigins:    splitCSV(envOrDefault("ALLOWED_ORIGINS", defaultOrigins)),
 		TrustedProxies:    splitCSV(envOrDefault("TRUSTED_PROXIES", defaultProxies)),
 		LogLevel:          envOrDefault("LOG_LEVEL", "info"),

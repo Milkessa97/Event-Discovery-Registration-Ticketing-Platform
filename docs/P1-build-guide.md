@@ -17,7 +17,7 @@
 |---|---|---|---|---|
 | P1.0 | Foundations, doc sync, schema design & P0 cleanup | M | Done | `P1.0a` (docs/schema/ADRs) & `P1.0b` (`sqlc`, UUIDv7, Mailpit, `libs/{idempotency,ratelimit}`) complete |
 | P1.1 | `core`: auth, email login codes, Google sign-in & JWKS | L | Done | `0002_auth`, OpenAPI + `user.{created,updated}` events, EdDSA JWT/JWKS, Mailpit SMTP, `libs/authn` |
-| P1.2 | `core`: organizations, memberships, invitations & follows | M | Not started | Org-scoped RBAC (`owner`/`staff`/`checkin`), last-owner rule, invites, follows |
+| P1.2 | `core`: organizations, memberships, invitations & follows | M | Done | `0003_organizations`, 5 event contracts, org-scoped RBAC, last-owner + invite concurrency tests |
 | P1.3 | `core`: events, lifecycle, categories, uploads, admin & retire `skeleton` | L | Not started | Lifecycle state machine, outbox `event.*`, presign, post-publish unpublish, `make seed` |
 | P1.4 | `ticketing`: read models, ticket types & registration questions | M | Not started | Idempotent inbox (`R10`), `ticket_types` capacity CHECK, availability buckets |
 | P1.5 | `ticketing`: registrations, holds, approvals, free tickets & CSV | L | Not started | Open + approval modes, `Idempotency-Key` (`R2`), `R1` concurrency test, CSV export |
@@ -41,6 +41,7 @@
 | 2026-12-16 | P1.0a | Synced `AGENTS.md`/`PRD.md`/`PRD-engineering.md` (§15), wrote `docs/schema-p1.md`, updated `docs/dependencies.md`, added ADRs `0013`–`0017`. |
 | 2026-12-17 | P1.0b | Installed `sqlc v1.31.1`, wired `sqlc` into `Makefile`/CI, added Mailpit to Compose, switched UUIDv4 helpers to `uuid.NewV7()`, built & tested `libs/idempotency` and `libs/ratelimit`. |
 | 2026-12-17 | P1.1 | Added `0002_auth`, `core` OpenAPI + `user.{created,updated}` event contracts, `libs/authn`, SMTP mailer, EdDSA JWT/JWKS, Google OIDC, refresh rotation, and Postgres concurrency tests. |
+| 2026-12-17 | P1.2 | Added `0003_organizations`, org/member/invitation/follow contracts & events, ETag/Vary org page, org-scoped RBAC, last-owner & invite concurrency tests. |
 
 ---
 

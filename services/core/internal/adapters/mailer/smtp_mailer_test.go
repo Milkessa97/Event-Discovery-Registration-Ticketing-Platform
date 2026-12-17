@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"event-platform/services/core/internal/adapters/mailer"
+	"event-platform/services/core/internal/domain"
 )
 
 func TestSMTPMailer_RedactsRecipientAndRejectsMissingHost(t *testing.T) {
@@ -28,4 +29,9 @@ func TestSMTPMailer_RedactsRecipientAndRejectsMissingHost(t *testing.T) {
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "secret-user@example.com")
 	require.NotContains(t, err.Error(), "654321")
+
+	err = mBadPort.SendOrganizationInvitation(ctx, "invitee@example.com", "CSEC ASTU", domain.RoleStaff, "https://app.local/invitations/secret-raw-token", time.Now().Add(time.Hour))
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "invitee@example.com")
+	require.NotContains(t, err.Error(), "secret-raw-token")
 }

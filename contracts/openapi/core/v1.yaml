@@ -214,7 +214,470 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemError"
 
+  /v1/me/organizations:
+    get:
+      operationId: listMyOrganizations
+      summary: List organizations the authenticated user belongs to, with their role
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+      responses:
+        "200":
+          description: Organizations page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyOrganizationListResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/me/following:
+    get:
+      operationId: listMyFollowing
+      summary: List organizations the authenticated user follows
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+      responses:
+        "200":
+          description: Followed organizations page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowingOrganizationListResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/organizations/{id}:
+    get:
+      operationId: getOrganization
+      summary: Public organization home page data (accepts organization UUID or slug)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Organization UUID or URL slug
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Organization profile and public counters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationPageResponse"
+        "304":
+          description: Not modified (ETag match)
+        "404":
+          description: Organization not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+    patch:
+      operationId: updateOrganization
+      summary: Update organization profile, logo URL, or slug (owner only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrganizationRequest"
+      responses:
+        "200":
+          description: Updated organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSummary"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Slug already taken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/organizations/{id}/members:
+    get:
+      operationId: listOrganizationMembers
+      summary: List members and roles of an organization (owner only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgIDParam"
+      responses:
+        "200":
+          description: Organization members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationMemberListResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/organizations/{id}/members/{userId}:
+    delete:
+      operationId: removeOrganizationMember
+      summary: Remove a member or leave the organization (userId may be "me"; last owner cannot be removed)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgIDParam"
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Member removed
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Member or organization not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Cannot remove the last owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/organizations/{id}/invitations:
+    post:
+      operationId: createOrganizationInvitation
+      summary: Invite a user by email as staff or checkin (owner only; email sent directly by core)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvitationRequest"
+      responses:
+        "201":
+          description: Invitation created and emailed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationInvitation"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Pending invitation or existing member conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+    get:
+      operationId: listOrganizationInvitations
+      summary: List pending invitations for an organization (owner only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgIDParam"
+      responses:
+        "200":
+          description: Pending invitations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationInvitationListResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/organizations/{id}/invitations/{invitationId}:
+    delete:
+      operationId: revokeOrganizationInvitation
+      summary: Revoke a pending organization invitation (owner only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgIDParam"
+        - name: invitationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Invitation revoked
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Invitation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/invitations/{token}:
+    get:
+      operationId: previewInvitation
+      summary: Public preview of an invitation link (organization name and invited role; no email exposed)
+      parameters:
+        - $ref: "#/components/parameters/InviteTokenParam"
+      responses:
+        "200":
+          description: Invitation preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPreviewResponse"
+        "404":
+          description: Invitation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/invitations/{token}/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept a pending invitation while signed in with the invited email address
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/InviteTokenParam"
+      responses:
+        "200":
+          description: Invitation accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyOrganizationItem"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Signed-in email does not match invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Invitation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Invitation expired, revoked, already accepted, or user already a member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/organizations/{id}/follow:
+    put:
+      operationId: followOrganization
+      summary: Follow an organization (idempotent)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgIDParam"
+      responses:
+        "200":
+          description: Follow state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowStatusResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Organization not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+    delete:
+      operationId: unfollowOrganization
+      summary: Unfollow an organization (idempotent)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgIDParam"
+      responses:
+        "200":
+          description: Follow state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowStatusResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Organization not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
 components:
+  parameters:
+    OrgIDParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InviteTokenParam:
+      name: token
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 16
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    CursorParam:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+
   securitySchemes:
     bearerAuth:
       type: http
@@ -351,6 +814,274 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JWK"
+
+    OrganizationRole:
+      type: string
+      enum: [owner, staff, checkin]
+
+    InvitationRole:
+      type: string
+      enum: [staff, checkin]
+
+    InvitationStatus:
+      type: string
+      enum: [pending, accepted, revoked, expired]
+
+    OrganizationMiniProfile:
+      type: object
+      required: [id, slug, name, verified]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        logo_url:
+          type: string
+          nullable: true
+        verified:
+          type: boolean
+
+    OrganizationSummary:
+      type: object
+      required: [id, slug, name, description, verified, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        logo_url:
+          type: string
+          nullable: true
+        verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    EventSummaryStub:
+      type: object
+      required: [id, slug, title, status, starts_at, ends_at, timezone, city, format]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        city:
+          type: string
+        format:
+          type: string
+
+    OrganizationPageResponse:
+      type: object
+      required: [id, slug, name, description, verified, follower_count, upcoming_count, my_follow]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        logo_url:
+          type: string
+          nullable: true
+        verified:
+          type: boolean
+        follower_count:
+          type: integer
+          format: int64
+        upcoming_count:
+          type: integer
+          format: int64
+        featured_event:
+          allOf:
+            - $ref: "#/components/schemas/EventSummaryStub"
+          nullable: true
+        my_follow:
+          type: boolean
+
+    UpdateOrganizationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        slug:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        logo_url:
+          type: string
+          nullable: true
+
+    MyOrganizationItem:
+      type: object
+      required: [organization, role]
+      properties:
+        organization:
+          $ref: "#/components/schemas/OrganizationSummary"
+        role:
+          $ref: "#/components/schemas/OrganizationRole"
+
+    MyOrganizationListResponse:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyOrganizationItem"
+        next_cursor:
+          type: string
+          nullable: true
+
+    FollowingOrganizationItem:
+      type: object
+      required: [organization, follower_count, followed_at]
+      properties:
+        organization:
+          $ref: "#/components/schemas/OrganizationMiniProfile"
+        follower_count:
+          type: integer
+          format: int64
+        followed_at:
+          type: string
+          format: date-time
+
+    FollowingOrganizationListResponse:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FollowingOrganizationItem"
+        next_cursor:
+          type: string
+          nullable: true
+
+    OrganizationMember:
+      type: object
+      required: [user_id, email, name, role, created_at]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/OrganizationRole"
+        created_at:
+          type: string
+          format: date-time
+
+    OrganizationMemberListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationMember"
+
+    CreateInvitationRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          $ref: "#/components/schemas/InvitationRole"
+
+    OrganizationInvitation:
+      type: object
+      required: [id, organization_id, email, role, expires_at, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          $ref: "#/components/schemas/InvitationRole"
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    OrganizationInvitationListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationInvitation"
+
+    InvitationPreviewResponse:
+      type: object
+      required: [id, organization, role, status, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization:
+          $ref: "#/components/schemas/OrganizationMiniProfile"
+        role:
+          $ref: "#/components/schemas/InvitationRole"
+        status:
+          $ref: "#/components/schemas/InvitationStatus"
+        expires_at:
+          type: string
+          format: date-time
+
+    FollowStatusResponse:
+      type: object
+      required: [following, follower_count]
+      properties:
+        following:
+          type: boolean
+        follower_count:
+          type: integer
+          format: int64
 
     ProblemError:
       type: object

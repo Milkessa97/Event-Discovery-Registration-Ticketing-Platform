@@ -102,10 +102,21 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 
 	localVerifier := authn.NewStaticVerifier(authn.DefaultIssuer, authn.DefaultAudience, tokenSvc.PublicKeys())
 	authHandler := httpv1.NewAuthHandler(authUC, logger, cfg.CookieSecure, cfg.AllowedOrigins)
-	corev1.RegisterHandlersWithOptions(router, authHandler, corev1.GinServerOptions{
+
+	orgStore := postgres.NewOrgStore(pool)
+	orgUC := app.NewOrgUseCase(orgStore, orgStore, smtpMailer, limiter, app.OrgConfig{
+		SecretPepper: cfg.AuthSecretPepper,
+		AppBaseURL:   cfg.AppBaseURL,
+		Logger:       logger,
+	})
+	orgHandler := httpv1.NewOrgHandler(orgUC, logger)
+	coreHandler := httpv1.NewCoreHandler(authHandler, orgHandler)
+
+	corev1.RegisterHandlersWithOptions(router, coreHandler, corev1.GinServerOptions{
 		Middlewares: []corev1.MiddlewareFunc{
 			corev1.MiddlewareFunc(authn.OptionalAuth(localVerifier)),
 		},
+		ErrorHandler: httpx.ParamErrorHandler(),
 	})
 
 	httpSrv := &http.Server{

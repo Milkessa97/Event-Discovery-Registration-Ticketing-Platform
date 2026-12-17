@@ -56,6 +56,8 @@ func CorrelationID() gin.HandlerFunc {
 }
 
 // RequestLogger emits one structured JSON access log per HTTP request with service and correlation_id.
+// Matched routes log Gin's route template (e.g. /v1/invitations/:token) so secret capability tokens
+// embedded in URLs never appear in logs.
 func RequestLogger(logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()
@@ -65,7 +67,7 @@ func RequestLogger(logger *slog.Logger) gin.HandlerFunc {
 			c.Request.Context(),
 			"http request",
 			slog.String("method", c.Request.Method),
-			slog.String("path", c.Request.URL.Path),
+			slog.String("path", safeRoutePath(c)),
 			slog.Int("status", c.Writer.Status()),
 			slog.Int64("duration_ms", time.Since(start).Milliseconds()),
 		)
@@ -80,10 +82,34 @@ func Recovery(logger *slog.Logger) gin.HandlerFunc {
 			c.Request.Context(),
 			"http panic recovered",
 			slog.Any("panic", recovered),
-			slog.String("path", c.Request.URL.Path),
+			slog.String("path", safeRoutePath(c)),
 		)
 		WriteProblem(c, http.StatusInternalServerError, "internal_error", "Internal server error", "An unexpected error occurred")
 	})
+}
+
+// ParamErrorHandler converts OpenAPI path/query parameter binding failures into standard
+// ProblemError responses with Cache-Control: no-store instead of leaking raw parser details.
+func ParamErrorHandler() func(*gin.Context, error, int) {
+	return func(c *gin.Context, _ error, statusCode int) {
+		c.Header("Cache-Control", "no-store")
+		c.Header("Pragma", "no-cache")
+		WriteProblem(c, statusCode, "validation_error", "Invalid request parameter", "One or more request parameters are invalid")
+	}
+}
+
+func safeRoutePath(c *gin.Context) string {
+	if p := c.FullPath(); p != "" {
+		return p
+	}
+	raw := ""
+	if c.Request != nil && c.Request.URL != nil {
+		raw = c.Request.URL.Path
+	}
+	if strings.HasPrefix(raw, "/v1/invitations/") {
+		return "/v1/invitations/:redacted"
+	}
+	return raw
 }
 
 // Healthz returns 200 OK as long as the HTTP server process is alive.

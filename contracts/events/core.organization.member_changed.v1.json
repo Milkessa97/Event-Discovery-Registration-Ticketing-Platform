@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/core.organization.member_changed.v1.json",
+  "title": "core.organization.member_changed.v1",
+  "description": "Emitted whenever a user is added, updated, or removed in an organization so downstream read models stay current.",
+  "type": "object",
+  "required": ["id", "type", "source", "time", "subject", "schema_version", "correlation_id", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "core.organization.member_changed" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": ["organization_id", "user_id", "action", "changed_at"],
+      "properties": {
+        "organization_id": { "type": "string", "format": "uuid" },
+        "user_id": { "type": "string", "format": "uuid" },
+        "action": { "type": "string", "enum": ["added", "updated", "removed"] },
+        "role": { "type": ["string", "null"], "enum": ["owner", "staff", "checkin", null] },
+        "changed_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

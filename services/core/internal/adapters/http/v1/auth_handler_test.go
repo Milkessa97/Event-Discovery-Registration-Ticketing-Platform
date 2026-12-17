@@ -243,7 +243,7 @@ func TestAuthHandler_HTTPFlowJWKSVerificationAndLogSafety(t *testing.T) {
 	router.Use(httpx.MaxBodyBytes(1 << 20))
 	corev1.RegisterHandlersWithOptions(
 		router,
-		httpv1.NewAuthHandler(uc, logger, false, []string{"http://localhost:3000"}),
+		httpv1.NewCoreHandler(httpv1.NewAuthHandler(uc, logger, false, []string{"http://localhost:3000"}), nil),
 		corev1.GinServerOptions{
 			Middlewares: []corev1.MiddlewareFunc{
 				corev1.MiddlewareFunc(authn.OptionalAuth(verifier)),

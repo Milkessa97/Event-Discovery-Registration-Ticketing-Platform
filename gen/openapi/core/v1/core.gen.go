@@ -4,11 +4,77 @@
 package corev1
 
 import (
+	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for InvitationRole.
+const (
+	InvitationRoleCheckin InvitationRole = "checkin"
+	InvitationRoleStaff   InvitationRole = "staff"
+)
+
+// Valid indicates whether the value is a known member of the InvitationRole enum.
+func (e InvitationRole) Valid() bool {
+	switch e {
+	case InvitationRoleCheckin:
+		return true
+	case InvitationRoleStaff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvitationStatus.
+const (
+	Accepted InvitationStatus = "accepted"
+	Expired  InvitationStatus = "expired"
+	Pending  InvitationStatus = "pending"
+	Revoked  InvitationStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the InvitationStatus enum.
+func (e InvitationStatus) Valid() bool {
+	switch e {
+	case Accepted:
+		return true
+	case Expired:
+		return true
+	case Pending:
+		return true
+	case Revoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationRole.
+const (
+	OrganizationRoleCheckin OrganizationRole = "checkin"
+	OrganizationRoleOwner   OrganizationRole = "owner"
+	OrganizationRoleStaff   OrganizationRole = "staff"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationRole enum.
+func (e OrganizationRole) Valid() bool {
+	switch e {
+	case OrganizationRoleCheckin:
+		return true
+	case OrganizationRoleOwner:
+		return true
+	case OrganizationRoleStaff:
+		return true
+	default:
+		return false
+	}
+}
 
 // AuthSessionResponse defines model for AuthSessionResponse.
 type AuthSessionResponse struct {
@@ -22,10 +88,63 @@ type AuthSessionResponse struct {
 	User      UserProfile `json:"user"`
 }
 
+// CreateInvitationRequest defines model for CreateInvitationRequest.
+type CreateInvitationRequest struct {
+	Email openapi_types.Email `json:"email"`
+	Role  InvitationRole      `json:"role"`
+}
+
+// EventSummaryStub defines model for EventSummaryStub.
+type EventSummaryStub struct {
+	City     string             `json:"city"`
+	EndsAt   time.Time          `json:"ends_at"`
+	Format   string             `json:"format"`
+	Id       openapi_types.UUID `json:"id"`
+	Slug     string             `json:"slug"`
+	StartsAt time.Time          `json:"starts_at"`
+	Status   string             `json:"status"`
+	Timezone string             `json:"timezone"`
+	Title    string             `json:"title"`
+}
+
+// FollowStatusResponse defines model for FollowStatusResponse.
+type FollowStatusResponse struct {
+	FollowerCount int64 `json:"follower_count"`
+	Following     bool  `json:"following"`
+}
+
+// FollowingOrganizationItem defines model for FollowingOrganizationItem.
+type FollowingOrganizationItem struct {
+	FollowedAt    time.Time               `json:"followed_at"`
+	FollowerCount int64                   `json:"follower_count"`
+	Organization  OrganizationMiniProfile `json:"organization"`
+}
+
+// FollowingOrganizationListResponse defines model for FollowingOrganizationListResponse.
+type FollowingOrganizationListResponse struct {
+	Items      []FollowingOrganizationItem `json:"items"`
+	NextCursor *string                     `json:"next_cursor"`
+}
+
 // GoogleSignInRequest defines model for GoogleSignInRequest.
 type GoogleSignInRequest struct {
 	IdToken string `json:"id_token"`
 }
+
+// InvitationPreviewResponse defines model for InvitationPreviewResponse.
+type InvitationPreviewResponse struct {
+	ExpiresAt    time.Time               `json:"expires_at"`
+	Id           openapi_types.UUID      `json:"id"`
+	Organization OrganizationMiniProfile `json:"organization"`
+	Role         InvitationRole          `json:"role"`
+	Status       InvitationStatus        `json:"status"`
+}
+
+// InvitationRole defines model for InvitationRole.
+type InvitationRole string
+
+// InvitationStatus defines model for InvitationStatus.
+type InvitationStatus string
 
 // JWK defines model for JWK.
 type JWK struct {
@@ -58,6 +177,85 @@ type LoginCodeSentResponse struct {
 	Status string `json:"status"`
 }
 
+// MyOrganizationItem defines model for MyOrganizationItem.
+type MyOrganizationItem struct {
+	Organization OrganizationSummary `json:"organization"`
+	Role         OrganizationRole    `json:"role"`
+}
+
+// MyOrganizationListResponse defines model for MyOrganizationListResponse.
+type MyOrganizationListResponse struct {
+	Items      []MyOrganizationItem `json:"items"`
+	NextCursor *string              `json:"next_cursor"`
+}
+
+// OrganizationInvitation defines model for OrganizationInvitation.
+type OrganizationInvitation struct {
+	CreatedAt      time.Time           `json:"created_at"`
+	Email          openapi_types.Email `json:"email"`
+	ExpiresAt      time.Time           `json:"expires_at"`
+	Id             openapi_types.UUID  `json:"id"`
+	OrganizationId openapi_types.UUID  `json:"organization_id"`
+	Role           InvitationRole      `json:"role"`
+}
+
+// OrganizationInvitationListResponse defines model for OrganizationInvitationListResponse.
+type OrganizationInvitationListResponse struct {
+	Items []OrganizationInvitation `json:"items"`
+}
+
+// OrganizationMember defines model for OrganizationMember.
+type OrganizationMember struct {
+	CreatedAt time.Time           `json:"created_at"`
+	Email     openapi_types.Email `json:"email"`
+	Name      string              `json:"name"`
+	Role      OrganizationRole    `json:"role"`
+	UserId    openapi_types.UUID  `json:"user_id"`
+}
+
+// OrganizationMemberListResponse defines model for OrganizationMemberListResponse.
+type OrganizationMemberListResponse struct {
+	Items []OrganizationMember `json:"items"`
+}
+
+// OrganizationMiniProfile defines model for OrganizationMiniProfile.
+type OrganizationMiniProfile struct {
+	Id       openapi_types.UUID `json:"id"`
+	LogoUrl  *string            `json:"logo_url"`
+	Name     string             `json:"name"`
+	Slug     string             `json:"slug"`
+	Verified bool               `json:"verified"`
+}
+
+// OrganizationPageResponse defines model for OrganizationPageResponse.
+type OrganizationPageResponse struct {
+	Description   string             `json:"description"`
+	FeaturedEvent *EventSummaryStub  `json:"featured_event"`
+	FollowerCount int64              `json:"follower_count"`
+	Id            openapi_types.UUID `json:"id"`
+	LogoUrl       *string            `json:"logo_url"`
+	MyFollow      bool               `json:"my_follow"`
+	Name          string             `json:"name"`
+	Slug          string             `json:"slug"`
+	UpcomingCount int64              `json:"upcoming_count"`
+	Verified      bool               `json:"verified"`
+}
+
+// OrganizationRole defines model for OrganizationRole.
+type OrganizationRole string
+
+// OrganizationSummary defines model for OrganizationSummary.
+type OrganizationSummary struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	LogoUrl     *string            `json:"logo_url"`
+	Name        string             `json:"name"`
+	Slug        string             `json:"slug"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+	Verified    bool               `json:"verified"`
+}
+
 // ProblemError defines model for ProblemError.
 type ProblemError struct {
 	CorrelationId string `json:"correlation_id"`
@@ -78,6 +276,14 @@ type UpdateMeRequest struct {
 	Language *string `json:"language"`
 	Name     *string `json:"name"`
 	Phone    *string `json:"phone"`
+}
+
+// UpdateOrganizationRequest defines model for UpdateOrganizationRequest.
+type UpdateOrganizationRequest struct {
+	Description *string `json:"description"`
+	LogoUrl     *string `json:"logo_url"`
+	Name        *string `json:"name"`
+	Slug        *string `json:"slug"`
 }
 
 // UserProfile defines model for UserProfile.
@@ -101,6 +307,30 @@ type VerifyLoginCodeRequest struct {
 	Email openapi_types.Email `json:"email"`
 }
 
+// CursorParam defines model for CursorParam.
+type CursorParam = string
+
+// InviteTokenParam defines model for InviteTokenParam.
+type InviteTokenParam = string
+
+// LimitParam defines model for LimitParam.
+type LimitParam = int
+
+// OrgIDParam defines model for OrgIDParam.
+type OrgIDParam = openapi_types.UUID
+
+// ListMyFollowingParams defines parameters for ListMyFollowing.
+type ListMyFollowingParams struct {
+	Limit  *LimitParam  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMyOrganizationsParams defines parameters for ListMyOrganizations.
+type ListMyOrganizationsParams struct {
+	Limit  *LimitParam  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // SignInWithGoogleJSONRequestBody defines body for SignInWithGoogle for application/json ContentType.
 type SignInWithGoogleJSONRequestBody = GoogleSignInRequest
 
@@ -112,6 +342,12 @@ type VerifyLoginCodeJSONRequestBody = VerifyLoginCodeRequest
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UpdateMeRequest
+
+// UpdateOrganizationJSONRequestBody defines body for UpdateOrganization for application/json ContentType.
+type UpdateOrganizationJSONRequestBody = UpdateOrganizationRequest
+
+// CreateOrganizationInvitationJSONRequestBody defines body for CreateOrganizationInvitation for application/json ContentType.
+type CreateOrganizationInvitationJSONRequestBody = CreateInvitationRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -133,12 +369,51 @@ type ServerInterface interface {
 	// RefreshAuthSession Rotate refresh token cookie and return a fresh access token
 	// (POST /v1/auth/refresh)
 	RefreshAuthSession(c *gin.Context)
+	// PreviewInvitation Public preview of an invitation link (organization name and invited role; no email exposed)
+	// (GET /v1/invitations/{token})
+	PreviewInvitation(c *gin.Context, token InviteTokenParam)
+	// AcceptInvitation Accept a pending invitation while signed in with the invited email address
+	// (POST /v1/invitations/{token}/accept)
+	AcceptInvitation(c *gin.Context, token InviteTokenParam)
 	// GetMe Return the authenticated user's profile
 	// (GET /v1/me)
 	GetMe(c *gin.Context)
 	// UpdateMe Update the authenticated user's profile fields
 	// (PATCH /v1/me)
 	UpdateMe(c *gin.Context)
+	// ListMyFollowing List organizations the authenticated user follows
+	// (GET /v1/me/following)
+	ListMyFollowing(c *gin.Context, params ListMyFollowingParams)
+	// ListMyOrganizations List organizations the authenticated user belongs to, with their role
+	// (GET /v1/me/organizations)
+	ListMyOrganizations(c *gin.Context, params ListMyOrganizationsParams)
+	// GetOrganization Public organization home page data (accepts organization UUID or slug)
+	// (GET /v1/organizations/{id})
+	GetOrganization(c *gin.Context, id string)
+	// UpdateOrganization Update organization profile, logo URL, or slug (owner only)
+	// (PATCH /v1/organizations/{id})
+	UpdateOrganization(c *gin.Context, id OrgIDParam)
+	// UnfollowOrganization Unfollow an organization (idempotent)
+	// (DELETE /v1/organizations/{id}/follow)
+	UnfollowOrganization(c *gin.Context, id OrgIDParam)
+	// FollowOrganization Follow an organization (idempotent)
+	// (PUT /v1/organizations/{id}/follow)
+	FollowOrganization(c *gin.Context, id OrgIDParam)
+	// ListOrganizationInvitations List pending invitations for an organization (owner only)
+	// (GET /v1/organizations/{id}/invitations)
+	ListOrganizationInvitations(c *gin.Context, id OrgIDParam)
+	// CreateOrganizationInvitation Invite a user by email as staff or checkin (owner only; email sent directly by core)
+	// (POST /v1/organizations/{id}/invitations)
+	CreateOrganizationInvitation(c *gin.Context, id OrgIDParam)
+	// RevokeOrganizationInvitation Revoke a pending organization invitation (owner only)
+	// (DELETE /v1/organizations/{id}/invitations/{invitationId})
+	RevokeOrganizationInvitation(c *gin.Context, id OrgIDParam, invitationId openapi_types.UUID)
+	// ListOrganizationMembers List members and roles of an organization (owner only)
+	// (GET /v1/organizations/{id}/members)
+	ListOrganizationMembers(c *gin.Context, id OrgIDParam)
+	// RemoveOrganizationMember Remove a member or leave the organization (userId may be "me"; last owner cannot be removed)
+	// (DELETE /v1/organizations/{id}/members/{userId})
+	RemoveOrganizationMember(c *gin.Context, id OrgIDParam, userId string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -228,6 +503,56 @@ func (siw *ServerInterfaceWrapper) RefreshAuthSession(c *gin.Context) {
 	siw.Handler.RefreshAuthSession(c)
 }
 
+// PreviewInvitation operation middleware
+func (siw *ServerInterfaceWrapper) PreviewInvitation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token InviteTokenParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", c.Param("token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter token: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PreviewInvitation(c, token)
+}
+
+// AcceptInvitation operation middleware
+func (siw *ServerInterfaceWrapper) AcceptInvitation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token InviteTokenParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", c.Param("token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter token: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AcceptInvitation(c, token)
+}
+
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(c *gin.Context) {
 
@@ -252,6 +577,319 @@ func (siw *ServerInterfaceWrapper) UpdateMe(c *gin.Context) {
 	}
 
 	siw.Handler.UpdateMe(c)
+}
+
+// ListMyFollowing operation middleware
+func (siw *ServerInterfaceWrapper) ListMyFollowing(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyFollowingParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListMyFollowing(c, params)
+}
+
+// ListMyOrganizations operation middleware
+func (siw *ServerInterfaceWrapper) ListMyOrganizations(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyOrganizationsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListMyOrganizations(c, params)
+}
+
+// GetOrganization operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganization(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetOrganization(c, id)
+}
+
+// UpdateOrganization operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOrganization(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id OrgIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateOrganization(c, id)
+}
+
+// UnfollowOrganization operation middleware
+func (siw *ServerInterfaceWrapper) UnfollowOrganization(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id OrgIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UnfollowOrganization(c, id)
+}
+
+// FollowOrganization operation middleware
+func (siw *ServerInterfaceWrapper) FollowOrganization(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id OrgIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.FollowOrganization(c, id)
+}
+
+// ListOrganizationInvitations operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganizationInvitations(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id OrgIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListOrganizationInvitations(c, id)
+}
+
+// CreateOrganizationInvitation operation middleware
+func (siw *ServerInterfaceWrapper) CreateOrganizationInvitation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id OrgIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateOrganizationInvitation(c, id)
+}
+
+// RevokeOrganizationInvitation operation middleware
+func (siw *ServerInterfaceWrapper) RevokeOrganizationInvitation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id OrgIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "invitationId" -------------
+	var invitationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invitationId", c.Param("invitationId"), &invitationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter invitationId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RevokeOrganizationInvitation(c, id, invitationId)
+}
+
+// ListOrganizationMembers operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganizationMembers(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id OrgIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListOrganizationMembers(c, id)
+}
+
+// RemoveOrganizationMember operation middleware
+func (siw *ServerInterfaceWrapper) RemoveOrganizationMember(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id OrgIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", c.Param("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter userId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RemoveOrganizationMember(c, id, userId)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -289,4 +927,17 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/.well-known/jwks.json", wrapper.GetJWKS)
 	router.GET(options.BaseURL+"/v1/me", wrapper.GetMe)
 	router.PATCH(options.BaseURL+"/v1/me", wrapper.UpdateMe)
+	router.GET(options.BaseURL+"/v1/me/organizations", wrapper.ListMyOrganizations)
+	router.GET(options.BaseURL+"/v1/me/following", wrapper.ListMyFollowing)
+	router.GET(options.BaseURL+"/v1/organizations/:id", wrapper.GetOrganization)
+	router.PATCH(options.BaseURL+"/v1/organizations/:id", wrapper.UpdateOrganization)
+	router.GET(options.BaseURL+"/v1/organizations/:id/members", wrapper.ListOrganizationMembers)
+	router.DELETE(options.BaseURL+"/v1/organizations/:id/members/:userId", wrapper.RemoveOrganizationMember)
+	router.GET(options.BaseURL+"/v1/organizations/:id/invitations", wrapper.ListOrganizationInvitations)
+	router.POST(options.BaseURL+"/v1/organizations/:id/invitations", wrapper.CreateOrganizationInvitation)
+	router.DELETE(options.BaseURL+"/v1/organizations/:id/invitations/:invitationId", wrapper.RevokeOrganizationInvitation)
+	router.GET(options.BaseURL+"/v1/invitations/:token", wrapper.PreviewInvitation)
+	router.POST(options.BaseURL+"/v1/invitations/:token/accept", wrapper.AcceptInvitation)
+	router.DELETE(options.BaseURL+"/v1/organizations/:id/follow", wrapper.UnfollowOrganization)
+	router.PUT(options.BaseURL+"/v1/organizations/:id/follow", wrapper.FollowOrganization)
 }
