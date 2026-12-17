@@ -239,7 +239,32 @@ func (uc *EventUseCase) CreateEvent(ctx context.Context, correlationID, actorUse
 		if err := replaceEventTags(txCtx, r, eventID, tags, now); err != nil {
 			return err
 		}
-		return nil
+
+		return emitOutboxJSON(txCtx, r, "core.event.created", "event:"+eventID, correlationID, struct {
+			EventID        string `json:"event_id"`
+			OrganizationID string `json:"organization_id"`
+			Slug           string `json:"slug"`
+			Title          string `json:"title"`
+			Status         string `json:"status"`
+			StartsAt       string `json:"starts_at"`
+			EndsAt         string `json:"ends_at"`
+			Timezone       string `json:"timezone"`
+			City           string `json:"city"`
+			Format         string `json:"format"`
+			CreatedAt      string `json:"created_at"`
+		}{
+			EventID:        eventID,
+			OrganizationID: orgID,
+			Slug:           slug,
+			Title:          title,
+			Status:         string(domain.EventDraft),
+			StartsAt:       in.StartsAt.UTC().Format(time.RFC3339Nano),
+			EndsAt:         in.EndsAt.UTC().Format(time.RFC3339Nano),
+			Timezone:       tz,
+			City:           city,
+			Format:         string(format),
+			CreatedAt:      now.UTC().Format(time.RFC3339Nano),
+		})
 	})
 	if err != nil {
 		return domain.EventDetails{}, err

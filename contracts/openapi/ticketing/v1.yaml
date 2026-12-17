@@ -1,0 +1,622 @@
+openapi: "3.0.3"
+info:
+  title: Event Platform Ticketing API
+  version: "1.0.0"
+  description: Ticket types, availability buckets, registration settings, and questions API (P1.4 ticketing catalog slice).
+paths:
+  /v1/events/{id}/ticket-types:
+    get:
+      operationId: listTicketTypes
+      summary: List public ticket types with availability buckets (never exposes exact remaining counts)
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      responses:
+        "200":
+          description: Public ticket types for event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicTicketTypeListResponse"
+        "304":
+          description: Not Modified (ETag matched)
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+    post:
+      operationId: createTicketType
+      summary: Create a ticket type for an event (staff or owner; paid types require P2 enablement and verified org)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTicketTypeRequest"
+      responses:
+        "201":
+          description: Ticket type created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizerTicketType"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Organization not verified or paid tickets disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/ticket-types/{id}:
+    patch:
+      operationId: updateTicketType
+      summary: Edit a ticket type (staff or owner; cannot set capacity below sold + held)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTicketTypeRequest"
+      responses:
+        "200":
+          description: Ticket type updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizerTicketType"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Ticket type not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Capacity conflict or paid ticket constraint
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+    delete:
+      operationId: deleteTicketType
+      summary: Delete an unused ticket type (staff or owner; rejects if sold_count + held_count > 0)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      responses:
+        "204":
+          description: Ticket type deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Ticket type not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Ticket type already has registrations or holds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/registration-settings:
+    get:
+      operationId: getRegistrationSettings
+      summary: Fetch registration mode, capacity, and waitlist settings (staff or owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      responses:
+        "200":
+          description: Registration settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationSettings"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+    put:
+      operationId: putRegistrationSettings
+      summary: Create or update registration mode, event capacity, and waitlist setting (staff or owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutRegistrationSettingsRequest"
+      responses:
+        "200":
+          description: Registration settings updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationSettings"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/registration-questions:
+    get:
+      operationId: listRegistrationQuestions
+      summary: List custom registration questions shown on the event registration form
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      responses:
+        "200":
+          description: Registration questions ordered by position
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationQuestionListResponse"
+        "304":
+          description: Not Modified (ETag matched)
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+    put:
+      operationId: putRegistrationQuestions
+      summary: Replace the custom registration question set for an event (staff or owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutRegistrationQuestionsRequest"
+      responses:
+        "200":
+          description: Updated registration questions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationQuestionListResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+components:
+  parameters:
+    ResourceIDParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Money:
+      type: object
+      required: [amount_minor, currency]
+      properties:
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: ETB
+
+    AvailabilityBucket:
+      type: string
+      enum: [available, few_left, sold_out]
+
+    RegistrationMode:
+      type: string
+      enum: [open, approval, application]
+
+    QuestionType:
+      type: string
+      enum: [short_text, long_text, single_choice, multiple_choice, number]
+
+    PublicTicketType:
+      type: object
+      required: [id, event_id, name, description, price, availability, position]
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          $ref: "#/components/schemas/Money"
+        availability:
+          $ref: "#/components/schemas/AvailabilityBucket"
+        sales_start_at:
+          type: string
+          format: date-time
+          nullable: true
+        sales_end_at:
+          type: string
+          format: date-time
+          nullable: true
+        position:
+          type: integer
+
+    PublicTicketTypeListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicTicketType"
+
+    OrganizerTicketType:
+      type: object
+      required: [id, event_id, name, description, price, sold_count, held_count, availability, position, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          $ref: "#/components/schemas/Money"
+        capacity:
+          type: integer
+          nullable: true
+        sold_count:
+          type: integer
+        held_count:
+          type: integer
+        availability:
+          $ref: "#/components/schemas/AvailabilityBucket"
+        sales_start_at:
+          type: string
+          format: date-time
+          nullable: true
+        sales_end_at:
+          type: string
+          format: date-time
+          nullable: true
+        position:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateTicketTypeRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        price_amount_minor:
+          type: integer
+          format: int64
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+        capacity:
+          type: integer
+          nullable: true
+        sales_start_at:
+          type: string
+          format: date-time
+          nullable: true
+        sales_end_at:
+          type: string
+          format: date-time
+          nullable: true
+        position:
+          type: integer
+          nullable: true
+
+    UpdateTicketTypeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        price_amount_minor:
+          type: integer
+          format: int64
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+        capacity:
+          type: integer
+          nullable: true
+        sales_start_at:
+          type: string
+          format: date-time
+          nullable: true
+        sales_end_at:
+          type: string
+          format: date-time
+          nullable: true
+        position:
+          type: integer
+          nullable: true
+
+    RegistrationSettings:
+      type: object
+      required: [event_id, mode, waitlist_enabled, updated_at]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        mode:
+          $ref: "#/components/schemas/RegistrationMode"
+        event_capacity:
+          type: integer
+          nullable: true
+        waitlist_enabled:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+
+    PutRegistrationSettingsRequest:
+      type: object
+      required: [mode, waitlist_enabled]
+      properties:
+        mode:
+          $ref: "#/components/schemas/RegistrationMode"
+        event_capacity:
+          type: integer
+          nullable: true
+        waitlist_enabled:
+          type: boolean
+
+    RegistrationQuestion:
+      type: object
+      required: [id, event_id, position, label, question_type, required]
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        label:
+          type: string
+        question_type:
+          $ref: "#/components/schemas/QuestionType"
+        required:
+          type: boolean
+        options:
+          type: array
+          nullable: true
+          items:
+            type: string
+
+    RegistrationQuestionListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationQuestion"
+
+    RegistrationQuestionInput:
+      type: object
+      required: [label, question_type, required]
+      properties:
+        label:
+          type: string
+        question_type:
+          $ref: "#/components/schemas/QuestionType"
+        required:
+          type: boolean
+        options:
+          type: array
+          nullable: true
+          items:
+            type: string
+
+    PutRegistrationQuestionsRequest:
+      type: object
+      required: [questions]
+      properties:
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationQuestionInput"
+
+    ProblemError:
+      type: object
+      required: [type, title, status, detail, correlation_id]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        correlation_id:
+          type: string

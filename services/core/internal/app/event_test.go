@@ -342,7 +342,7 @@ func TestEventUseCase_FirstEventOrgCreationLifecycleAdminAndUploads(t *testing.T
 	require.Equal(t, domain.EventDraft, details.Event.Status)
 	require.Equal(t, "Addis Go Community", details.Organization.Name)
 	require.Len(t, details.Tags, 2)
-	require.Len(t, repo.st.outbox, 2, "org create + owner member_changed emitted")
+	require.Len(t, repo.st.outbox, 3, "org create + owner member_changed + event.created emitted")
 
 	// 2. Draft is hidden from non-members; online_url hidden from non-members after publish.
 	_, err = eventUC.GetEvent(ctx, outsiderID, details.Event.Slug)

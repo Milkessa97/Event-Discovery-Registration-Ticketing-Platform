@@ -17,11 +17,16 @@ import (
 	health "google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	ticketingv1 "event-platform/gen/openapi/ticketing/v1"
+	"event-platform/libs/authn"
 	"event-platform/libs/config"
 	"event-platform/libs/httpx"
+	httpv1 "event-platform/services/ticketing/internal/adapters/http/v1"
+	"event-platform/services/ticketing/internal/adapters/postgres"
+	"event-platform/services/ticketing/internal/app"
 )
 
-// Run starts ticketing's HTTP health server and internal gRPC server until ctx is cancelled.
+// Run starts ticketing's HTTP REST server and internal gRPC server until ctx is cancelled.
 func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) error {
 	if err := cfg.RequireDB(); err != nil {
 		return err
@@ -35,13 +40,29 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
+	if err := router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		return fmt.Errorf("configure trusted proxies: %w", err)
+	}
 	router.Use(httpx.CorrelationID())
 	router.Use(httpx.Recovery(logger))
 	router.Use(httpx.RequestLogger(logger))
+	router.Use(httpx.MaxBodyBytes(1 << 20))
 	router.GET("/healthz", httpx.Healthz())
 	router.GET("/readyz", httpx.Readyz(func(checkCtx context.Context) error {
 		return pool.Ping(checkCtx)
 	}))
+
+	jwksVerifier := authn.NewJWKSVerifier(cfg.CoreJWKSURL, authn.DefaultIssuer, authn.DefaultAudience)
+	store := postgres.NewStore(pool)
+	catalogUC := app.NewCatalogUseCase(store, store, app.CatalogConfig{AllowPaidTickets: false})
+	handler := httpv1.NewTicketingHandler(catalogUC, logger)
+
+	ticketingv1.RegisterHandlersWithOptions(router, handler, ticketingv1.GinServerOptions{
+		Middlewares: []ticketingv1.MiddlewareFunc{
+			ticketingv1.MiddlewareFunc(authn.OptionalAuth(jwksVerifier)),
+		},
+		ErrorHandler: httpx.ParamErrorHandler(),
+	})
 
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,

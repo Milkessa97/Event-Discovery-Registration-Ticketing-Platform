@@ -44,6 +44,7 @@ else
 	@echo "gen: no .proto files yet; skipping buf generate"
 endif
 	oapi-codegen --config contracts/openapi/core/oapi-codegen.yaml contracts/openapi/core/v1.yaml
+	oapi-codegen --config contracts/openapi/ticketing/oapi-codegen.yaml contracts/openapi/ticketing/v1.yaml
 	sqlc generate -f services/core/sqlc.yaml
 	sqlc generate -f services/ticketing/sqlc.yaml
 

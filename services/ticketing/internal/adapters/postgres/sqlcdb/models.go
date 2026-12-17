@@ -8,6 +8,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type EventsRm struct {
+	EventID        pgtype.UUID        `json:"event_id"`
+	OrganizationID pgtype.UUID        `json:"organization_id"`
+	Slug           string             `json:"slug"`
+	Title          string             `json:"title"`
+	Status         string             `json:"status"`
+	StartsAt       pgtype.Timestamptz `json:"starts_at"`
+	EndsAt         pgtype.Timestamptz `json:"ends_at"`
+	Timezone       string             `json:"timezone"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type IdempotencyKey struct {
 	Scope          string             `json:"scope"`
 	IdempotencyKey string             `json:"idempotency_key"`
@@ -28,6 +40,21 @@ type InboxMessage struct {
 	ReceivedAt pgtype.Timestamptz `json:"received_at"`
 }
 
+type OrganizationMembersRm struct {
+	OrganizationID pgtype.UUID        `json:"organization_id"`
+	UserID         pgtype.UUID        `json:"user_id"`
+	Role           string             `json:"role"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type OrganizationsRm struct {
+	OrganizationID pgtype.UUID        `json:"organization_id"`
+	Slug           string             `json:"slug"`
+	Name           string             `json:"name"`
+	Verified       bool               `json:"verified"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type OutboxEvent struct {
 	ID            pgtype.UUID        `json:"id"`
 	EventType     string             `json:"event_type"`
@@ -41,4 +68,48 @@ type OutboxEvent struct {
 	NextAttemptAt pgtype.Timestamptz `json:"next_attempt_at"`
 	LockedUntil   pgtype.Timestamptz `json:"locked_until"`
 	LastError     pgtype.Text        `json:"last_error"`
+}
+
+type RegistrationQuestion struct {
+	ID           pgtype.UUID        `json:"id"`
+	EventID      pgtype.UUID        `json:"event_id"`
+	Position     int32              `json:"position"`
+	Label        string             `json:"label"`
+	QuestionType string             `json:"question_type"`
+	Required     bool               `json:"required"`
+	Options      []byte             `json:"options"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type RegistrationSetting struct {
+	EventID         pgtype.UUID        `json:"event_id"`
+	Mode            string             `json:"mode"`
+	EventCapacity   pgtype.Int4        `json:"event_capacity"`
+	WaitlistEnabled bool               `json:"waitlist_enabled"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
+type TicketType struct {
+	ID               pgtype.UUID        `json:"id"`
+	EventID          pgtype.UUID        `json:"event_id"`
+	Name             string             `json:"name"`
+	Description      string             `json:"description"`
+	PriceAmountMinor int64              `json:"price_amount_minor"`
+	Currency         string             `json:"currency"`
+	Capacity         pgtype.Int4        `json:"capacity"`
+	SoldCount        int32              `json:"sold_count"`
+	HeldCount        int32              `json:"held_count"`
+	SalesStartAt     pgtype.Timestamptz `json:"sales_start_at"`
+	SalesEndAt       pgtype.Timestamptz `json:"sales_end_at"`
+	Position         int32              `json:"position"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+}
+
+type UsersRm struct {
+	UserID      pgtype.UUID        `json:"user_id"`
+	DisplayName string             `json:"display_name"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }

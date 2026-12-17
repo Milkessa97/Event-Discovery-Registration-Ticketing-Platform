@@ -1,0 +1,5 @@
+package: ticketingv1
+output: gen/openapi/ticketing/v1/ticketing.gen.go
+generate:
+  gin-server: true
+  models: true
