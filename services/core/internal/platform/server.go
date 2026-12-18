@@ -51,6 +51,7 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 		return fmt.Errorf("configure trusted proxies: %w", err)
 	}
 	router.Use(httpx.CorrelationID())
+	router.Use(httpx.CORS(cfg.AllowedOrigins))
 	router.Use(httpx.Recovery(logger))
 	router.Use(httpx.RequestLogger(logger))
 	// Bound normal JSON requests to 1 MiB, while allowing up to 5 MiB binary PUTs on signed local uploads.
@@ -109,6 +110,7 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 	eventStore := postgres.NewEventStore(pool)
 	eventUC := app.NewEventUseCase(eventStore, eventStore, orgUC, app.EventConfig{
 		AppBaseURL: cfg.AppBaseURL,
+		Limiter:    limiter,
 		Logger:     logger,
 	})
 	localUploadStorage := storage.NewLocalPresignStorage(cfg.UploadDir, cfg.PublicBaseURL, cfg.AuthSecretPepper)

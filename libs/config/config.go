@@ -25,9 +25,11 @@ type ServiceConfig struct {
 	SMTPPass          string
 	SMTPFrom          string
 	AuthSecretPepper  string
-	JWTPrivateKeyB64  string
-	JWTKeyID          string
-	GoogleClientID    string
+	JWTPrivateKeyB64       string
+	JWTKeyID                string
+	QRSigningPrivateKeyB64  string
+	QRSigningKeyID          string
+	GoogleClientID          string
 	CookieSecure      bool
 	AppBaseURL        string
 	PublicBaseURL     string
@@ -73,9 +75,11 @@ func Load(defaultServiceName string) (ServiceConfig, error) {
 		SMTPPass:          os.Getenv("SMTP_PASS"),
 		SMTPFrom:          envOrDefault("SMTP_FROM", "no-reply@events.local"),
 		AuthSecretPepper:  envOrDefault("AUTH_SECRET_PEPPER", devInsecurePepper),
-		JWTPrivateKeyB64:  strings.TrimSpace(os.Getenv("JWT_PRIVATE_KEY_B64")),
-		JWTKeyID:          envOrDefault("JWT_KEY_ID", "core-ed25519-1"),
-		GoogleClientID:    strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
+		JWTPrivateKeyB64:       strings.TrimSpace(os.Getenv("JWT_PRIVATE_KEY_B64")),
+		JWTKeyID:                envOrDefault("JWT_KEY_ID", "core-ed25519-1"),
+		QRSigningPrivateKeyB64: strings.TrimSpace(os.Getenv("QR_SIGNING_PRIVATE_KEY_B64")),
+		QRSigningKeyID:          envOrDefault("QR_SIGNING_KEY_ID", "qr-ed25519-1"),
+		GoogleClientID:          strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
 		CookieSecure:      strings.EqualFold(envOrDefault("COOKIE_SECURE", cookieSecureDefault), "true"),
 		AppBaseURL:        envOrDefault("APP_BASE_URL", "http://localhost:3000"),
 		PublicBaseURL:     envOrDefault("PUBLIC_BASE_URL", "http://localhost:8080"),
@@ -100,6 +104,20 @@ func (c ServiceConfig) ValidateCoreAuthSecurity() error {
 	}
 	if !c.CookieSecure {
 		return fmt.Errorf("COOKIE_SECURE must be true outside APP_ENV=local")
+	}
+	return nil
+}
+
+// ValidateTicketingQRSecurity fails fast outside APP_ENV=local when QR_SIGNING_PRIVATE_KEY_B64 is unset.
+func (c ServiceConfig) ValidateTicketingQRSecurity() error {
+	if c.AppEnv == "local" {
+		return nil
+	}
+	if c.QRSigningPrivateKeyB64 == "" {
+		return fmt.Errorf("QR_SIGNING_PRIVATE_KEY_B64 is required outside APP_ENV=local")
+	}
+	if c.QRSigningKeyID == "" {
+		return fmt.Errorf("QR_SIGNING_KEY_ID is required outside APP_ENV=local")
 	}
 	return nil
 }

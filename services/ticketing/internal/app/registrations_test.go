@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -447,4 +448,66 @@ func TestRegistrationUseCase_OpenApprovalCancelRBACAndCSV(t *testing.T) {
 	require.Len(t, records, 2)
 	require.Equal(t, "'=cmd|calc", records[1][1])
 	require.Equal(t, "'+malicious", records[1][9])
+}
+
+type stubRegLimiter struct {
+	counts map[string]int
+	err    error
+}
+
+func (s *stubRegLimiter) Allow(_ context.Context, route, subject string, limit int, window time.Duration) (bool, time.Duration, error) {
+	if s.err != nil {
+		return false, 0, s.err
+	}
+	if s.counts == nil {
+		s.counts = make(map[string]int)
+	}
+	k := route + ":" + subject
+	s.counts[k]++
+	if s.counts[k] > limit {
+		return false, window, nil
+	}
+	return true, 0, nil
+}
+
+func TestRegistrationUseCase_RateLimitAndFailOpen(t *testing.T) {
+	ctx := context.Background()
+	st := newMemRegStore()
+	eventID := "11111111-1111-7111-8111-111111111111"
+	orgID := "22222222-2222-7222-8222-222222222222"
+	tierID := "33333333-3333-7333-8333-333333333333"
+	userA := "44444444-4444-7444-8444-444444444444"
+	userB := "55555555-5555-7555-8555-555555555555"
+
+	now := time.Now().UTC()
+	st.events[eventID] = domain.EventRM{EventID: eventID, OrganizationID: orgID, Status: domain.EventPublished, StartsAt: now.Add(time.Hour), EndsAt: now.Add(2 * time.Hour)}
+	st.tiers[tierID] = domain.TicketType{ID: tierID, EventID: eventID, Name: "Free"}
+
+	limiter := &stubRegLimiter{}
+	uc := app.NewRegistrationUseCase(st, st, nil, app.CatalogConfig{
+		Limiter:            limiter,
+		RegisterUserLimit:  1,
+		RegisterUserWindow: 45 * time.Second,
+	})
+
+	_, err := uc.Register(ctx, userA, eventID, app.CreateRegistrationInput{TicketTypeID: tierID, IdempotencyKey: "k-a1"})
+	require.NoError(t, err)
+
+	_, err = uc.Register(ctx, userA, eventID, app.CreateRegistrationInput{TicketTypeID: tierID, IdempotencyKey: "k-a2"})
+	var rlErr *domain.RateLimitError
+	require.ErrorAs(t, err, &rlErr)
+	require.Equal(t, 45*time.Second, rlErr.RetryAfter)
+
+	// Separate user is unaffected by userA's quota.
+	_, err = uc.Register(ctx, userB, eventID, app.CreateRegistrationInput{TicketTypeID: tierID, IdempotencyKey: "k-b1"})
+	require.NoError(t, err)
+
+	// Transient Redis failure fails open cleanly.
+	limiter.err = errors.New("redis unavailable")
+	st2 := newMemRegStore()
+	st2.events[eventID] = st.events[eventID]
+	st2.tiers[tierID] = st.tiers[tierID]
+	failOpenUC := app.NewRegistrationUseCase(st2, st2, nil, app.CatalogConfig{Limiter: limiter, RegisterUserLimit: 1})
+	_, err = failOpenUC.Register(ctx, userA, eventID, app.CreateRegistrationInput{TicketTypeID: tierID, IdempotencyKey: "k-a3"})
+	require.NoError(t, err)
 }

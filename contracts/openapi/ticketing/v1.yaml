@@ -715,6 +715,232 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemError"
 
+  /v1/checkin/keys:
+    get:
+      operationId: listCheckInKeys
+      summary: Fetch Ed25519 QR public keys for offline verification (separate from auth JWT keys)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Public QR verification keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QRKeyListResponse"
+        "304":
+          description: Not Modified (ETag matched)
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/checkin/manifest:
+    get:
+      operationId: getCheckInManifest
+      summary: Fetch signed event ticket manifest for offline scanner caching (checkin+)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      responses:
+        "200":
+          description: Signed offline check-in manifest
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckInManifestResponse"
+        "304":
+          description: Not Modified (ETag matched)
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/checkins:
+    post:
+      operationId: checkInOnline
+      summary: Atomically verify Ed25519 QR token and check in one ticket online (checkin+, R6)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnlineCheckInRequest"
+      responses:
+        "200":
+          description: Ticket checked in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckInResultResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event or ticket not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Already checked in, ticket cancelled, or wrong event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Invalid or tampered QR token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/checkins/batch:
+    post:
+      operationId: checkInBatch
+      summary: Reconcile offline scanner queue with earliest-valid-timestamp-wins conflict resolution (checkin+, R7)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchCheckInRequest"
+      responses:
+        "200":
+          description: Batch reconciliation summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCheckInResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/checkins/manual:
+    post:
+      operationId: checkInManual
+      summary: Manually check in a valid ticket by ticket_id for door fallback (checkin+, R6)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualCheckInRequest"
+      responses:
+        "200":
+          description: Ticket checked in manually
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckInResultResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event or ticket not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Already checked in or ticket cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
 components:
   parameters:
     ResourceIDParam:
@@ -1190,7 +1416,7 @@ components:
 
     Ticket:
       type: object
-      required: [id, registration_id, event_id, ticket_type_id, ticket_type_name, event_title, event_slug, event_starts_at, event_ends_at, event_timezone, user_id, holder_name, status, issued_at]
+      required: [id, registration_id, event_id, ticket_type_id, ticket_type_name, event_title, event_slug, event_starts_at, event_ends_at, event_timezone, user_id, holder_name, status, qr_token, issued_at]
       properties:
         id:
           type: string
@@ -1225,6 +1451,12 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/TicketStatus"
+        qr_token:
+          type: string
+        checked_in_at:
+          type: string
+          format: date-time
+          nullable: true
         issued_at:
           type: string
           format: date-time
@@ -1244,3 +1476,163 @@ components:
         next_cursor:
           type: string
           nullable: true
+
+    QRSigningKey:
+      type: object
+      required: [key_id, algorithm, public_key_b64, active, created_at]
+      properties:
+        key_id:
+          type: string
+        algorithm:
+          type: string
+        public_key_b64:
+          type: string
+        active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        retired_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    QRKeyListResponse:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: "#/components/schemas/QRSigningKey"
+
+    ManifestTicket:
+      type: object
+      required: [id, registration_id, ticket_type_id, ticket_type_name, holder_name, status, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        registration_id:
+          type: string
+          format: uuid
+        ticket_type_id:
+          type: string
+          format: uuid
+        ticket_type_name:
+          type: string
+        holder_name:
+          type: string
+        status:
+          $ref: "#/components/schemas/TicketStatus"
+        checked_in_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    CheckInManifestResponse:
+      type: object
+      required: [event_id, event_title, event_slug, event_status, key_id, generated_at, tickets, signature]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        event_title:
+          type: string
+        event_slug:
+          type: string
+        event_status:
+          type: string
+        key_id:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManifestTicket"
+        signature:
+          type: string
+
+    OnlineCheckInRequest:
+      type: object
+      required: [qr_token]
+      properties:
+        qr_token:
+          type: string
+        device_id:
+          type: string
+          nullable: true
+
+    ManualCheckInRequest:
+      type: object
+      required: [ticket_id]
+      properties:
+        ticket_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          nullable: true
+
+    CheckInResultResponse:
+      type: object
+      required: [ticket]
+      properties:
+        ticket:
+          $ref: "#/components/schemas/Ticket"
+
+    OfflineScanInput:
+      type: object
+      required: [qr_token, scanned_at]
+      properties:
+        qr_token:
+          type: string
+        scanned_at:
+          type: string
+          format: date-time
+
+    BatchCheckInRequest:
+      type: object
+      required: [device_id, scans]
+      properties:
+        device_id:
+          type: string
+        scans:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/OfflineScanInput"
+
+    RejectedScan:
+      type: object
+      required: [index, reason]
+      properties:
+        index:
+          type: integer
+        ticket_id:
+          type: string
+          format: uuid
+          nullable: true
+        reason:
+          type: string
+
+    BatchCheckInResponse:
+      type: object
+      required: [accepted, duplicates, rejected, conflicts]
+      properties:
+        accepted:
+          type: integer
+        duplicates:
+          type: integer
+        rejected:
+          type: array
+          items:
+            $ref: "#/components/schemas/RejectedScan"
+        conflicts:
+          type: integer

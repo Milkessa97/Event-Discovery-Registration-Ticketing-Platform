@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -100,6 +101,7 @@ type RegistrationUseCase struct {
 	repo   RegistrationRepo
 	signer TicketTokenSigner
 	cfg    CatalogConfig
+	logger *slog.Logger
 	now    func() time.Time
 }
 
@@ -113,11 +115,22 @@ func NewRegistrationUseCase(
 	if signer == nil {
 		signer = NoopTicketTokenSigner{}
 	}
+	if cfg.RegisterUserLimit <= 0 {
+		cfg.RegisterUserLimit = 20
+	}
+	if cfg.RegisterUserWindow <= 0 {
+		cfg.RegisterUserWindow = time.Minute
+	}
+	logger := cfg.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &RegistrationUseCase{
 		tx:     tx,
 		repo:   repo,
 		signer: signer,
 		cfg:    cfg,
+		logger: logger,
 		now:    func() time.Time { return time.Now().UTC() },
 	}
 }
@@ -164,6 +177,16 @@ func (uc *RegistrationUseCase) Register(
 	if err != nil {
 		return CreateRegistrationResult{}, err
 	}
+
+	if uc.cfg.Limiter != nil {
+		allowed, retryAfter, rErr := uc.cfg.Limiter.Allow(ctx, "registrations_create", actorUserID, uc.cfg.RegisterUserLimit, uc.cfg.RegisterUserWindow)
+		if rErr != nil {
+			uc.logger.WarnContext(ctx, "rate limiter unavailable; failing open", slog.String("route", "registrations_create"), slog.Any("error", rErr))
+		} else if !allowed {
+			return CreateRegistrationResult{}, &domain.RateLimitError{RetryAfter: retryAfter}
+		}
+	}
+
 	scope := "user:" + actorUserID + ":event:" + eventID
 	now := uc.now()
 

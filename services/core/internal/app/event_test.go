@@ -407,4 +407,29 @@ func TestEventUseCase_FirstEventOrgCreationLifecycleAdminAndUploads(t *testing.T
 	var rlErr *domain.RateLimitError
 	_, err = uploadUC.Presign(ctx, ownerID, "image/jpeg", 2048)
 	require.ErrorAs(t, err, &rlErr)
+
+	// 7. CreateEvent enforces per-user rate limits cleanly without breaking other users.
+	limitedEventUC := app.NewEventUseCase(repo, repo, orgUC, app.EventConfig{
+		AppBaseURL:       "http://localhost:3000",
+		Limiter:          limiter,
+		CreateUserLimit:  1,
+		CreateUserWindow: time.Hour,
+	})
+	otherUserID := "44444444-4444-7444-8444-444444444444"
+	repo.addUser(otherUserID, "other@example.com", "Other")
+	_, err = limitedEventUC.CreateEvent(ctx, "corr-rl-1", otherUserID, app.CreateEventInput{
+		Title:    "First Allowed Event",
+		Format:   "in_person",
+		StartsAt: start,
+		EndsAt:   start.Add(time.Hour),
+	})
+	require.NoError(t, err)
+	_, err = limitedEventUC.CreateEvent(ctx, "corr-rl-2", otherUserID, app.CreateEventInput{
+		Title:    "Second Blocked Event",
+		Format:   "in_person",
+		StartsAt: start,
+		EndsAt:   start.Add(time.Hour),
+	})
+	require.ErrorAs(t, err, &rlErr)
+	require.Positive(t, rlErr.RetryAfter)
 }

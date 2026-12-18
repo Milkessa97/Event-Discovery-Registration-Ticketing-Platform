@@ -8,6 +8,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type CheckinConflict struct {
+	ID              pgtype.UUID        `json:"id"`
+	EventID         pgtype.UUID        `json:"event_id"`
+	TicketID        pgtype.UUID        `json:"ticket_id"`
+	DeviceID        string             `json:"device_id"`
+	ScannedAt       pgtype.Timestamptz `json:"scanned_at"`
+	WinnerScannedAt pgtype.Timestamptz `json:"winner_scanned_at"`
+	WinnerDeviceID  pgtype.Text        `json:"winner_device_id"`
+	Resolution      string             `json:"resolution"`
+	RecordedAt      pgtype.Timestamptz `json:"recorded_at"`
+}
+
 type EventsRm struct {
 	EventID        pgtype.UUID        `json:"event_id"`
 	OrganizationID pgtype.UUID        `json:"organization_id"`
@@ -68,6 +80,15 @@ type OutboxEvent struct {
 	NextAttemptAt pgtype.Timestamptz `json:"next_attempt_at"`
 	LockedUntil   pgtype.Timestamptz `json:"locked_until"`
 	LastError     pgtype.Text        `json:"last_error"`
+}
+
+type QrSigningKey struct {
+	KeyID        string             `json:"key_id"`
+	PublicKeyB64 string             `json:"public_key_b64"`
+	Algorithm    string             `json:"algorithm"`
+	Active       bool               `json:"active"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	RetiredAt    pgtype.Timestamptz `json:"retired_at"`
 }
 
 type Registration struct {

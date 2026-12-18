@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,19 +26,21 @@ import (
 
 var _ ticketingv1.ServerInterface = (*TicketingHandler)(nil)
 
-// TicketingHandler serves ticketing catalog, registration, and ticket endpoints.
+// TicketingHandler serves ticketing catalog, registration, ticket, and check-in endpoints.
 type TicketingHandler struct {
-	catalog *app.CatalogUseCase
-	regs    *app.RegistrationUseCase
-	logger  *slog.Logger
+	catalog  *app.CatalogUseCase
+	regs     *app.RegistrationUseCase
+	checkins *app.CheckInUseCase
+	logger   *slog.Logger
 }
 
 // NewTicketingHandler constructs a TicketingHandler.
-func NewTicketingHandler(catalog *app.CatalogUseCase, regs *app.RegistrationUseCase, logger *slog.Logger) *TicketingHandler {
+func NewTicketingHandler(catalog *app.CatalogUseCase, regs *app.RegistrationUseCase, checkins *app.CheckInUseCase, logger *slog.Logger) *TicketingHandler {
 	return &TicketingHandler{
-		catalog: catalog,
-		regs:    regs,
-		logger:  logger,
+		catalog:  catalog,
+		regs:     regs,
+		checkins: checkins,
+		logger:   logger,
 	}
 }
 
@@ -284,8 +287,12 @@ func (h *TicketingHandler) PutRegistrationQuestions(c *gin.Context, id ticketing
 }
 
 func (h *TicketingHandler) writeError(c *gin.Context, logMsg string, err error) {
+	var rlErr *domain.RateLimitError
 	var conflictErr *domain.ConflictError
 	switch {
+	case errors.As(err, &rlErr):
+		c.Header("Retry-After", strconv.Itoa(max(1, int(rlErr.RetryAfter.Seconds()))))
+		httpx.WriteProblem(c, http.StatusTooManyRequests, "rate_limited", "Too many requests", "Please wait before trying again")
 	case errors.Is(err, domain.ErrUnauthorized):
 		httpx.WriteProblem(c, http.StatusUnauthorized, "unauthorized", "Unauthorized", "Authentication required")
 	case errors.As(err, &conflictErr):

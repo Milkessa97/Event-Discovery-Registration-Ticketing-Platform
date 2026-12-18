@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	health "google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -21,14 +22,21 @@ import (
 	"event-platform/libs/authn"
 	"event-platform/libs/config"
 	"event-platform/libs/httpx"
+	libsratelimit "event-platform/libs/ratelimit"
 	httpv1 "event-platform/services/ticketing/internal/adapters/http/v1"
 	"event-platform/services/ticketing/internal/adapters/postgres"
+	"event-platform/services/ticketing/internal/adapters/qr"
+	ticketingratelimit "event-platform/services/ticketing/internal/adapters/ratelimit"
 	"event-platform/services/ticketing/internal/app"
+	"event-platform/services/ticketing/internal/domain"
 )
 
 // Run starts ticketing's HTTP REST server and internal gRPC server until ctx is cancelled.
 func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) error {
 	if err := cfg.RequireDB(); err != nil {
+		return err
+	}
+	if err := cfg.ValidateTicketingQRSecurity(); err != nil {
 		return err
 	}
 
@@ -44,6 +52,7 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 		return fmt.Errorf("configure trusted proxies: %w", err)
 	}
 	router.Use(httpx.CorrelationID())
+	router.Use(httpx.CORS(cfg.AllowedOrigins))
 	router.Use(httpx.Recovery(logger))
 	router.Use(httpx.RequestLogger(logger))
 	router.Use(httpx.MaxBodyBytes(1 << 20))
@@ -52,12 +61,39 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 		return pool.Ping(checkCtx)
 	}))
 
+	qrSvc, err := qr.NewService(cfg.QRSigningKeyID, cfg.QRSigningPrivateKeyB64, cfg.AppEnv == "local")
+	if err != nil {
+		return fmt.Errorf("init qr signer: %w", err)
+	}
+
 	jwksVerifier := authn.NewJWKSVerifier(cfg.CoreJWKSURL, authn.DefaultIssuer, authn.DefaultAudience)
 	store := postgres.NewStore(pool)
-	catalogCfg := app.CatalogConfig{AllowPaidTickets: false}
+	if _, kErr := store.UpsertQRSigningKey(ctx, domain.QRSigningKey{
+		KeyID:        qrSvc.KeyID(),
+		PublicKeyB64: qrSvc.PublicKeyB64(),
+		Algorithm:    "Ed25519",
+		Active:       true,
+		CreatedAt:    time.Now().UTC(),
+	}); kErr != nil {
+		return fmt.Errorf("persist active qr public key: %w", kErr)
+	}
+
+	var limiter app.RateLimiter
+	if cfg.RedisAddr != "" {
+		redisClient := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr})
+		defer func() { _ = redisClient.Close() }()
+		limiter = ticketingratelimit.NewRedisAdapter(libsratelimit.NewRedisLimiter(redisClient))
+	}
+
+	catalogCfg := app.CatalogConfig{
+		AllowPaidTickets: false,
+		Limiter:          limiter,
+		Logger:           logger,
+	}
 	catalogUC := app.NewCatalogUseCase(store, store, catalogCfg)
-	regsUC := app.NewRegistrationUseCase(store, store, app.NoopTicketTokenSigner{}, catalogCfg)
-	handler := httpv1.NewTicketingHandler(catalogUC, regsUC, logger)
+	regsUC := app.NewRegistrationUseCase(store, store, qrSvc, catalogCfg)
+	checkInUC := app.NewCheckInUseCase(store, store, qrSvc)
+	handler := httpv1.NewTicketingHandler(catalogUC, regsUC, checkInUC, logger)
 
 	ticketingv1.RegisterHandlersWithOptions(router, handler, ticketingv1.GinServerOptions{
 		Middlewares: []ticketingv1.MiddlewareFunc{

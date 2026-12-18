@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,9 +36,18 @@ type CatalogTxManager interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context, repo CatalogRepo) error) error
 }
 
-// CatalogConfig configures P1 free-flow vs P2 paid-ticket behavior.
+// RateLimiter checks per-route request throttles (implemented by Redis in production/Compose).
+type RateLimiter interface {
+	Allow(ctx context.Context, route, subject string, limit int, window time.Duration) (allowed bool, retryAfter time.Duration, err error)
+}
+
+// CatalogConfig configures P1 free-flow vs P2 paid-ticket behavior and optional request throttling.
 type CatalogConfig struct {
-	AllowPaidTickets bool
+	AllowPaidTickets   bool
+	Limiter            RateLimiter
+	RegisterUserLimit  int
+	RegisterUserWindow time.Duration
+	Logger             *slog.Logger
 }
 
 // CreateTicketTypeInput holds validated request inputs for creating a ticket type.

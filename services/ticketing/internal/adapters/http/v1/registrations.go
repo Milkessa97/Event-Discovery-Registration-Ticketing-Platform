@@ -72,7 +72,7 @@ func (h *TicketingHandler) CreateRegistration(
 	}
 	var ticketPtr *ticketingv1.Ticket
 	if res.Ticket != nil {
-		t := mapTicket(*res.Ticket)
+		t := mapTicketForViewer(*res.Ticket, principal.UserID)
 		ticketPtr = &t
 	}
 	c.JSON(status, ticketingv1.CreateRegistrationResponse{
@@ -110,7 +110,7 @@ func (h *TicketingHandler) ListMyRegistrations(c *gin.Context, params ticketingv
 		return
 	}
 	c.JSON(http.StatusOK, ticketingv1.EventRegistrationListResponse{
-		Items:      mapRegistrationDetailsSlice(items),
+		Items:      mapRegistrationDetailsSlice(items, principal.UserID),
 		NextCursor: encodeCursor(nextTime, nextID),
 	})
 }
@@ -128,7 +128,7 @@ func (h *TicketingHandler) GetRegistration(c *gin.Context, id ticketingv1.Resour
 		h.writeError(c, "get registration failed", err)
 		return
 	}
-	c.JSON(http.StatusOK, mapRegistrationDetails(details))
+	c.JSON(http.StatusOK, mapRegistrationDetails(details, principal.UserID))
 }
 
 // CancelRegistration handles DELETE /v1/registrations/{id}.
@@ -198,7 +198,7 @@ func (h *TicketingHandler) ListEventRegistrations(
 		return
 	}
 	c.JSON(http.StatusOK, ticketingv1.EventRegistrationListResponse{
-		Items:      mapRegistrationDetailsSlice(items),
+		Items:      mapRegistrationDetailsSlice(items, principal.UserID),
 		NextCursor: encodeCursor(nextTime, nextID),
 	})
 }
@@ -235,7 +235,7 @@ func (h *TicketingHandler) DecideRegistrations(c *gin.Context, id ticketingv1.Re
 	}
 	outTickets := make([]ticketingv1.Ticket, 0, len(tickets))
 	for _, t := range tickets {
-		outTickets = append(outTickets, mapTicket(t))
+		outTickets = append(outTickets, mapTicketForViewer(t, principal.UserID))
 	}
 	c.JSON(http.StatusOK, ticketingv1.DecideRegistrationsResponse{
 		Registrations: outRegs,
@@ -315,7 +315,7 @@ func (h *TicketingHandler) ListMyTickets(c *gin.Context, params ticketingv1.List
 	}
 	out := make([]ticketingv1.Ticket, 0, len(items))
 	for _, tk := range items {
-		out = append(out, mapTicket(tk))
+		out = append(out, mapTicketForViewer(tk, principal.UserID))
 	}
 	c.JSON(http.StatusOK, ticketingv1.TicketListResponse{
 		Items:      out,
@@ -336,7 +336,7 @@ func (h *TicketingHandler) GetTicket(c *gin.Context, id ticketingv1.ResourceIDPa
 		h.writeError(c, "get ticket failed", err)
 		return
 	}
-	c.JSON(http.StatusOK, mapTicket(tk))
+	c.JSON(http.StatusOK, mapTicketForViewer(tk, principal.UserID))
 }
 
 func mapRegistration(r domain.Registration) ticketingv1.Registration {
@@ -380,7 +380,7 @@ func mapRegistration(r domain.Registration) ticketingv1.Registration {
 	}
 }
 
-func mapRegistrationDetails(d domain.RegistrationDetails) ticketingv1.RegistrationDetails {
+func mapRegistrationDetails(d domain.RegistrationDetails, viewerUserID string) ticketingv1.RegistrationDetails {
 	answers := make([]ticketingv1.RegistrationAnswer, 0, len(d.Answers))
 	for _, a := range d.Answers {
 		qid, _ := uuid.Parse(a.QuestionID)
@@ -391,7 +391,7 @@ func mapRegistrationDetails(d domain.RegistrationDetails) ticketingv1.Registrati
 	}
 	var tkPtr *ticketingv1.Ticket
 	if d.Ticket != nil {
-		t := mapTicket(*d.Ticket)
+		t := mapTicketForViewer(*d.Ticket, viewerUserID)
 		tkPtr = &t
 	}
 	return ticketingv1.RegistrationDetails{
@@ -401,20 +401,27 @@ func mapRegistrationDetails(d domain.RegistrationDetails) ticketingv1.Registrati
 	}
 }
 
-func mapRegistrationDetailsSlice(items []domain.RegistrationDetails) []ticketingv1.RegistrationDetails {
+func mapRegistrationDetailsSlice(items []domain.RegistrationDetails, viewerUserID string) []ticketingv1.RegistrationDetails {
 	out := make([]ticketingv1.RegistrationDetails, 0, len(items))
 	for _, item := range items {
-		out = append(out, mapRegistrationDetails(item))
+		out = append(out, mapRegistrationDetails(item, viewerUserID))
 	}
 	return out
 }
 
-func mapTicket(t domain.Ticket) ticketingv1.Ticket {
+// mapTicketForViewer only includes qr_token when the caller owns the ticket, preventing
+// organizer or check-in endpoints from harvesting another attendee's signed QR bearer token.
+func mapTicketForViewer(t domain.Ticket, viewerUserID string) ticketingv1.Ticket {
 	id, _ := uuid.Parse(t.ID)
 	rid, _ := uuid.Parse(t.RegistrationID)
 	eid, _ := uuid.Parse(t.EventID)
 	tid, _ := uuid.Parse(t.TicketTypeID)
 	uid, _ := uuid.Parse(t.UserID)
+
+	qrToken := ""
+	if viewerUserID != "" && t.UserID == viewerUserID {
+		qrToken = t.QRToken
+	}
 
 	return ticketingv1.Ticket{
 		Id:             openapi_types.UUID(id),
@@ -430,6 +437,8 @@ func mapTicket(t domain.Ticket) ticketingv1.Ticket {
 		UserId:         openapi_types.UUID(uid),
 		HolderName:     t.HolderName,
 		Status:         ticketingv1.TicketStatus(t.Status),
+		QrToken:        qrToken,
+		CheckedInAt:    toUTCPtr(t.CheckedInAt),
 		IssuedAt:       t.IssuedAt.UTC(),
 		CancelledAt:    toUTCPtr(t.CancelledAt),
 	}

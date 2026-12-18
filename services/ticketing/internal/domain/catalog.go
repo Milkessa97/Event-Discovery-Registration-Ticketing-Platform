@@ -33,6 +33,15 @@ func (e *ConflictError) Unwrap() error {
 	return ErrConflict
 }
 
+// RateLimitError indicates a per-user or per-route throttle has been exceeded.
+type RateLimitError struct {
+	RetryAfter time.Duration
+}
+
+func (e *RateLimitError) Error() string {
+	return "rate limit exceeded"
+}
+
 // OrgRole matches core's organization_members roles stored in organization_members_rm.
 type OrgRole string
 

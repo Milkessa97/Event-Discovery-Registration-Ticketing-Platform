@@ -157,6 +157,37 @@ func (e TicketStatus) Valid() bool {
 // AvailabilityBucket defines model for AvailabilityBucket.
 type AvailabilityBucket string
 
+// BatchCheckInRequest defines model for BatchCheckInRequest.
+type BatchCheckInRequest struct {
+	DeviceId string             `json:"device_id"`
+	Scans    []OfflineScanInput `json:"scans"`
+}
+
+// BatchCheckInResponse defines model for BatchCheckInResponse.
+type BatchCheckInResponse struct {
+	Accepted   int            `json:"accepted"`
+	Conflicts  int            `json:"conflicts"`
+	Duplicates int            `json:"duplicates"`
+	Rejected   []RejectedScan `json:"rejected"`
+}
+
+// CheckInManifestResponse defines model for CheckInManifestResponse.
+type CheckInManifestResponse struct {
+	EventId     openapi_types.UUID `json:"event_id"`
+	EventSlug   string             `json:"event_slug"`
+	EventStatus string             `json:"event_status"`
+	EventTitle  string             `json:"event_title"`
+	GeneratedAt time.Time          `json:"generated_at"`
+	KeyId       string             `json:"key_id"`
+	Signature   string             `json:"signature"`
+	Tickets     []ManifestTicket   `json:"tickets"`
+}
+
+// CheckInResultResponse defines model for CheckInResultResponse.
+type CheckInResultResponse struct {
+	Ticket Ticket `json:"ticket"`
+}
+
 // CreateRegistrationRequest defines model for CreateRegistrationRequest.
 type CreateRegistrationRequest struct {
 	Answers      *[]RegistrationAnswerInput `json:"answers"`
@@ -203,12 +234,42 @@ type EventRegistrationListResponse struct {
 	NextCursor *string               `json:"next_cursor"`
 }
 
+// ManifestTicket defines model for ManifestTicket.
+type ManifestTicket struct {
+	CheckedInAt    *time.Time         `json:"checked_in_at"`
+	HolderName     string             `json:"holder_name"`
+	Id             openapi_types.UUID `json:"id"`
+	RegistrationId openapi_types.UUID `json:"registration_id"`
+	Status         TicketStatus       `json:"status"`
+	TicketTypeId   openapi_types.UUID `json:"ticket_type_id"`
+	TicketTypeName string             `json:"ticket_type_name"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+}
+
+// ManualCheckInRequest defines model for ManualCheckInRequest.
+type ManualCheckInRequest struct {
+	DeviceId *string            `json:"device_id"`
+	TicketId openapi_types.UUID `json:"ticket_id"`
+}
+
 // Money defines model for Money.
 type Money struct {
 	AmountMinor int64 `json:"amount_minor"`
 
 	// Currency Example: ETB
 	Currency string `json:"currency"`
+}
+
+// OfflineScanInput defines model for OfflineScanInput.
+type OfflineScanInput struct {
+	QrToken   string    `json:"qr_token"`
+	ScannedAt time.Time `json:"scanned_at"`
+}
+
+// OnlineCheckInRequest defines model for OnlineCheckInRequest.
+type OnlineCheckInRequest struct {
+	DeviceId *string `json:"device_id"`
+	QrToken  string  `json:"qr_token"`
 }
 
 // OrganizerTicketType defines model for OrganizerTicketType.
@@ -266,6 +327,21 @@ type PutRegistrationSettingsRequest struct {
 	EventCapacity   *int             `json:"event_capacity"`
 	Mode            RegistrationMode `json:"mode"`
 	WaitlistEnabled bool             `json:"waitlist_enabled"`
+}
+
+// QRKeyListResponse defines model for QRKeyListResponse.
+type QRKeyListResponse struct {
+	Keys []QRSigningKey `json:"keys"`
+}
+
+// QRSigningKey defines model for QRSigningKey.
+type QRSigningKey struct {
+	Active       bool       `json:"active"`
+	Algorithm    string     `json:"algorithm"`
+	CreatedAt    time.Time  `json:"created_at"`
+	KeyId        string     `json:"key_id"`
+	PublicKeyB64 string     `json:"public_key_b64"`
+	RetiredAt    *time.Time `json:"retired_at"`
 }
 
 // QuestionType defines model for QuestionType.
@@ -349,9 +425,17 @@ type RegistrationSettings struct {
 // RegistrationStatus defines model for RegistrationStatus.
 type RegistrationStatus string
 
+// RejectedScan defines model for RejectedScan.
+type RejectedScan struct {
+	Index    int                 `json:"index"`
+	Reason   string              `json:"reason"`
+	TicketId *openapi_types.UUID `json:"ticket_id"`
+}
+
 // Ticket defines model for Ticket.
 type Ticket struct {
 	CancelledAt    *time.Time         `json:"cancelled_at"`
+	CheckedInAt    *time.Time         `json:"checked_in_at"`
 	EventEndsAt    time.Time          `json:"event_ends_at"`
 	EventId        openapi_types.UUID `json:"event_id"`
 	EventSlug      string             `json:"event_slug"`
@@ -361,6 +445,7 @@ type Ticket struct {
 	HolderName     string             `json:"holder_name"`
 	Id             openapi_types.UUID `json:"id"`
 	IssuedAt       time.Time          `json:"issued_at"`
+	QrToken        string             `json:"qr_token"`
 	RegistrationId openapi_types.UUID `json:"registration_id"`
 	Status         TicketStatus       `json:"status"`
 	TicketTypeId   openapi_types.UUID `json:"ticket_type_id"`
@@ -433,6 +518,15 @@ type ListMyTicketsParams struct {
 	Limit  *LimitParam  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CheckInOnlineJSONRequestBody defines body for CheckInOnline for application/json ContentType.
+type CheckInOnlineJSONRequestBody = OnlineCheckInRequest
+
+// CheckInBatchJSONRequestBody defines body for CheckInBatch for application/json ContentType.
+type CheckInBatchJSONRequestBody = BatchCheckInRequest
+
+// CheckInManualJSONRequestBody defines body for CheckInManual for application/json ContentType.
+type CheckInManualJSONRequestBody = ManualCheckInRequest
+
 // PutRegistrationQuestionsJSONRequestBody defines body for PutRegistrationQuestions for application/json ContentType.
 type PutRegistrationQuestionsJSONRequestBody = PutRegistrationQuestionsRequest
 
@@ -453,6 +547,21 @@ type UpdateTicketTypeJSONRequestBody = UpdateTicketTypeRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListCheckInKeys Fetch Ed25519 QR public keys for offline verification (separate from auth JWT keys)
+	// (GET /v1/checkin/keys)
+	ListCheckInKeys(c *gin.Context)
+	// GetCheckInManifest Fetch signed event ticket manifest for offline scanner caching (checkin+)
+	// (GET /v1/events/{id}/checkin/manifest)
+	GetCheckInManifest(c *gin.Context, id ResourceIDParam)
+	// CheckInOnline Atomically verify Ed25519 QR token and check in one ticket online (checkin+, R6)
+	// (POST /v1/events/{id}/checkins)
+	CheckInOnline(c *gin.Context, id ResourceIDParam)
+	// CheckInBatch Reconcile offline scanner queue with earliest-valid-timestamp-wins conflict resolution (checkin+, R7)
+	// (POST /v1/events/{id}/checkins/batch)
+	CheckInBatch(c *gin.Context, id ResourceIDParam)
+	// CheckInManual Manually check in a valid ticket by ticket_id for door fallback (checkin+, R6)
+	// (POST /v1/events/{id}/checkins/manual)
+	CheckInManual(c *gin.Context, id ResourceIDParam)
 	// ListRegistrationQuestions List custom registration questions shown on the event registration form
 	// (GET /v1/events/{id}/registration-questions)
 	ListRegistrationQuestions(c *gin.Context, id ResourceIDParam)
@@ -514,6 +623,119 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// ListCheckInKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListCheckInKeys(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListCheckInKeys(c)
+}
+
+// GetCheckInManifest operation middleware
+func (siw *ServerInterfaceWrapper) GetCheckInManifest(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetCheckInManifest(c, id)
+}
+
+// CheckInOnline operation middleware
+func (siw *ServerInterfaceWrapper) CheckInOnline(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CheckInOnline(c, id)
+}
+
+// CheckInBatch operation middleware
+func (siw *ServerInterfaceWrapper) CheckInBatch(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CheckInBatch(c, id)
+}
+
+// CheckInManual operation middleware
+func (siw *ServerInterfaceWrapper) CheckInManual(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CheckInManual(c, id)
+}
 
 // ListRegistrationQuestions operation middleware
 func (siw *ServerInterfaceWrapper) ListRegistrationQuestions(c *gin.Context) {
@@ -1093,4 +1315,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/v1/registrations/:id", wrapper.GetRegistration)
 	router.GET(options.BaseURL+"/v1/me/tickets", wrapper.ListMyTickets)
 	router.GET(options.BaseURL+"/v1/tickets/:id", wrapper.GetTicket)
+	router.GET(options.BaseURL+"/v1/checkin/keys", wrapper.ListCheckInKeys)
+	router.GET(options.BaseURL+"/v1/events/:id/checkin/manifest", wrapper.GetCheckInManifest)
+	router.POST(options.BaseURL+"/v1/events/:id/checkins", wrapper.CheckInOnline)
+	router.POST(options.BaseURL+"/v1/events/:id/checkins/batch", wrapper.CheckInBatch)
+	router.POST(options.BaseURL+"/v1/events/:id/checkins/manual", wrapper.CheckInManual)
 }

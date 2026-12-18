@@ -50,10 +50,13 @@ type EventTxManager interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context, repo EventRepo) error) error
 }
 
-// EventConfig holds URL formatting and logger settings for EventUseCase.
+// EventConfig holds URL formatting, rate limiting, and logger settings for EventUseCase.
 type EventConfig struct {
-	AppBaseURL string
-	Logger     *slog.Logger
+	AppBaseURL       string
+	Limiter          RateLimiter
+	CreateUserLimit  int
+	CreateUserWindow time.Duration
+	Logger           *slog.Logger
 }
 
 // CreateEventInput holds validated request fields for POST /v1/events.
@@ -110,6 +113,12 @@ func NewEventUseCase(tx EventTxManager, repo EventRepo, orgs *OrgUseCase, cfg Ev
 		cfg.AppBaseURL = "http://localhost:3000"
 	}
 	cfg.AppBaseURL = strings.TrimRight(cfg.AppBaseURL, "/")
+	if cfg.CreateUserLimit <= 0 {
+		cfg.CreateUserLimit = 20
+	}
+	if cfg.CreateUserWindow <= 0 {
+		cfg.CreateUserWindow = time.Hour
+	}
 	logger := cfg.Logger
 	if logger == nil {
 		logger = slog.Default()
@@ -170,6 +179,15 @@ func (uc *EventUseCase) CreateEvent(ctx context.Context, correlationID, actorUse
 	tags, err := domain.NormalizeTagInputs(in.Tags)
 	if err != nil {
 		return domain.EventDetails{}, err
+	}
+
+	if uc.cfg.Limiter != nil && actorUserID != "" {
+		allowed, retryAfter, rErr := uc.cfg.Limiter.Allow(ctx, "events_create", actorUserID, uc.cfg.CreateUserLimit, uc.cfg.CreateUserWindow)
+		if rErr != nil {
+			uc.logger.WarnContext(ctx, "rate limiter unavailable; failing open", slog.String("route", "events_create"), slog.Any("error", rErr))
+		} else if !allowed {
+			return domain.EventDetails{}, &domain.RateLimitError{RetryAfter: retryAfter}
+		}
 	}
 
 	var slug string

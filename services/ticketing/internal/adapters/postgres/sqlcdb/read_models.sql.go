@@ -94,6 +94,22 @@ func (q *Queries) GetOrganizationRMByID(ctx context.Context, organizationID pgty
 	return i, err
 }
 
+const hasAnyCheckInRole = `-- name: HasAnyCheckInRole :one
+SELECT EXISTS (
+    SELECT 1
+    FROM organization_members_rm
+    WHERE user_id = $1
+      AND role IN ('owner', 'staff', 'checkin')
+) AS has_role
+`
+
+func (q *Queries) HasAnyCheckInRole(ctx context.Context, userID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasAnyCheckInRole, userID)
+	var has_role bool
+	err := row.Scan(&has_role)
+	return has_role, err
+}
+
 const upsertEventRM = `-- name: UpsertEventRM :exec
 INSERT INTO events_rm (event_id, organization_id, slug, title, status, starts_at, ends_at, timezone, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)

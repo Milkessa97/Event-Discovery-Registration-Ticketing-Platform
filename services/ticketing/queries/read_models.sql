@@ -32,6 +32,14 @@ SELECT organization_id, user_id, role, updated_at
 FROM organization_members_rm
 WHERE organization_id = $1 AND user_id = $2;
 
+-- name: HasAnyCheckInRole :one
+SELECT EXISTS (
+    SELECT 1
+    FROM organization_members_rm
+    WHERE user_id = $1
+      AND role IN ('owner', 'staff', 'checkin')
+) AS has_role;
+
 -- name: UpsertEventRM :exec
 INSERT INTO events_rm (event_id, organization_id, slug, title, status, starts_at, ends_at, timezone, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)

@@ -322,7 +322,7 @@ func TestTicketingHandler_RegistrationsIdempotencyCSVAndHolderPrivacy(t *testing
 	regsUC := app.NewRegistrationUseCase(repo, repo, nil, cfg)
 	router := gin.New()
 	router.Use(httpx.CorrelationID())
-	ticketingv1.RegisterHandlersWithOptions(router, httpv1.NewTicketingHandler(catalogUC, regsUC, logger), ticketingv1.GinServerOptions{
+	ticketingv1.RegisterHandlersWithOptions(router, httpv1.NewTicketingHandler(catalogUC, regsUC, nil, logger), ticketingv1.GinServerOptions{
 		Middlewares:  []ticketingv1.MiddlewareFunc{ticketingv1.MiddlewareFunc(authn.OptionalAuth(verifier))},
 		ErrorHandler: httpx.ParamErrorHandler(),
 	})
@@ -419,4 +419,69 @@ func TestTicketingHandler_RegistrationsIdempotencyCSVAndHolderPrivacy(t *testing
 	router.ServeHTTP(wDraft, rDraft)
 	require.Equal(t, http.StatusOK, wDraft.Code)
 	require.Equal(t, "no-store", wDraft.Header().Get("Cache-Control"))
+}
+
+type fixedDenyLimiter struct{}
+
+func (fixedDenyLimiter) Allow(context.Context, string, string, int, time.Duration) (bool, time.Duration, error) {
+	return false, 30 * time.Second, nil
+}
+
+func TestTicketingHandler_RateLimitAndCORS(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	logger := logging.NewWithWriter(io.Discard, "ticketing-test", "error")
+
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	verifier := authn.NewStaticVerifier(authn.DefaultIssuer, authn.DefaultAudience, map[string]ed25519.PublicKey{"test-k1": pub})
+
+	repo := newHTTPRegMemRepo()
+	eventID := "22222222-2222-7222-8222-222222222222"
+	tierID := "33333333-3333-7333-8333-333333333333"
+	buyerID := "55555555-5555-7555-8555-555555555555"
+	buyerTok := signTestJWT(t, priv, buyerID)
+
+	cfg := app.CatalogConfig{
+		AllowPaidTickets:  false,
+		Limiter:           fixedDenyLimiter{},
+		RegisterUserLimit: 1,
+	}
+	catalogUC := app.NewCatalogUseCase(repo.httpMemRepo, repo.httpMemRepo, cfg)
+	regsUC := app.NewRegistrationUseCase(repo, repo, nil, cfg)
+
+	router := gin.New()
+	router.Use(httpx.CorrelationID())
+	router.Use(httpx.CORS([]string{"http://localhost:3000"}))
+	ticketingv1.RegisterHandlersWithOptions(router, httpv1.NewTicketingHandler(catalogUC, regsUC, nil, logger), ticketingv1.GinServerOptions{
+		Middlewares:  []ticketingv1.MiddlewareFunc{ticketingv1.MiddlewareFunc(authn.OptionalAuth(verifier))},
+		ErrorHandler: httpx.ParamErrorHandler(),
+	})
+
+	// 1. Disallowed CORS preflight returns 403.
+	wBadCORS := httptest.NewRecorder()
+	rBadCORS := httptest.NewRequest(http.MethodOptions, "/v1/events/"+eventID+"/registrations", nil)
+	rBadCORS.Header.Set("Origin", "https://evil.example")
+	router.ServeHTTP(wBadCORS, rBadCORS)
+	require.Equal(t, http.StatusForbidden, wBadCORS.Code)
+
+	// 2. Allowed CORS preflight returns 204 with Idempotency-Key allowed.
+	wOKCORS := httptest.NewRecorder()
+	rOKCORS := httptest.NewRequest(http.MethodOptions, "/v1/events/"+eventID+"/registrations", nil)
+	rOKCORS.Header.Set("Origin", "http://localhost:3000")
+	router.ServeHTTP(wOKCORS, rOKCORS)
+	require.Equal(t, http.StatusNoContent, wOKCORS.Code)
+	require.Contains(t, wOKCORS.Header().Get("Access-Control-Allow-Headers"), "Idempotency-Key")
+
+	// 3. Rate-limited registration returns 429 rate_limited + Retry-After + CORS header.
+	wRL := httptest.NewRecorder()
+	rRL := httptest.NewRequest(http.MethodPost, "/v1/events/"+eventID+"/registrations", strings.NewReader(`{"ticket_type_id":"`+tierID+`"}`))
+	rRL.Header.Set("Origin", "http://localhost:3000")
+	rRL.Header.Set("Content-Type", "application/json")
+	rRL.Header.Set("Authorization", "Bearer "+buyerTok)
+	rRL.Header.Set("Idempotency-Key", "idem-rl-1")
+	router.ServeHTTP(wRL, rRL)
+	require.Equal(t, http.StatusTooManyRequests, wRL.Code)
+	require.Equal(t, "30", wRL.Header().Get("Retry-After"))
+	require.Equal(t, "http://localhost:3000", wRL.Header().Get("Access-Control-Allow-Origin"))
+	require.Contains(t, wRL.Body.String(), `"type":"rate_limited"`)
 }

@@ -82,4 +82,21 @@ func TestValidateCoreAuthSecurity(t *testing.T) {
 	prodOK, err := config.Load("core")
 	require.NoError(t, err)
 	require.NoError(t, prodOK.ValidateCoreAuthSecurity())
+
+	// Ticketing QR key security validation.
+	t.Setenv("APP_ENV", "local")
+	t.Setenv("QR_SIGNING_PRIVATE_KEY_B64", "")
+	tLocal, err := config.Load("ticketing")
+	require.NoError(t, err)
+	require.NoError(t, tLocal.ValidateTicketingQRSecurity())
+
+	t.Setenv("APP_ENV", "production")
+	tProdBad, err := config.Load("ticketing")
+	require.NoError(t, err)
+	require.Error(t, tProdBad.ValidateTicketingQRSecurity())
+
+	t.Setenv("QR_SIGNING_PRIVATE_KEY_B64", "fake-qr-key")
+	tProdOK, err := config.Load("ticketing")
+	require.NoError(t, err)
+	require.NoError(t, tProdOK.ValidateTicketingQRSecurity())
 }

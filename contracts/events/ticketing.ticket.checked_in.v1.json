@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/ticketing.ticket.checked_in.v1.json",
+  "title": "ticketing.ticket.checked_in.v1",
+  "description": "Emitted once when a ticket transitions from valid to used via online, batch, or manual check-in.",
+  "type": "object",
+  "required": ["id", "type", "source", "time", "subject", "schema_version", "correlation_id", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "ticketing.ticket.checked_in" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": [
+        "ticket_id",
+        "registration_id",
+        "event_id",
+        "organization_id",
+        "ticket_type_id",
+        "user_id",
+        "checked_in_by",
+        "device_id",
+        "source_mode",
+        "checked_in_at"
+      ],
+      "properties": {
+        "ticket_id": { "type": "string", "format": "uuid" },
+        "registration_id": { "type": "string", "format": "uuid" },
+        "event_id": { "type": "string", "format": "uuid" },
+        "organization_id": { "type": "string", "format": "uuid" },
+        "ticket_type_id": { "type": "string", "format": "uuid" },
+        "user_id": { "type": "string", "format": "uuid" },
+        "checked_in_by": { "type": "string", "format": "uuid" },
+        "device_id": { "type": "string" },
+        "source_mode": { "type": "string", "enum": ["online", "batch", "manual"] },
+        "checked_in_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
