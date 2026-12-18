@@ -54,8 +54,10 @@ func Run(ctx context.Context, cfg config.ServiceConfig, logger *slog.Logger) err
 
 	jwksVerifier := authn.NewJWKSVerifier(cfg.CoreJWKSURL, authn.DefaultIssuer, authn.DefaultAudience)
 	store := postgres.NewStore(pool)
-	catalogUC := app.NewCatalogUseCase(store, store, app.CatalogConfig{AllowPaidTickets: false})
-	handler := httpv1.NewTicketingHandler(catalogUC, logger)
+	catalogCfg := app.CatalogConfig{AllowPaidTickets: false}
+	catalogUC := app.NewCatalogUseCase(store, store, catalogCfg)
+	regsUC := app.NewRegistrationUseCase(store, store, app.NoopTicketTokenSigner{}, catalogCfg)
+	handler := httpv1.NewTicketingHandler(catalogUC, regsUC, logger)
 
 	ticketingv1.RegisterHandlersWithOptions(router, handler, ticketingv1.GinServerOptions{
 		Middlewares: []ticketingv1.MiddlewareFunc{

@@ -25,16 +25,18 @@ import (
 
 var _ ticketingv1.ServerInterface = (*TicketingHandler)(nil)
 
-// TicketingHandler serves ticketing catalog endpoints (ticket types, settings, and questions).
+// TicketingHandler serves ticketing catalog, registration, and ticket endpoints.
 type TicketingHandler struct {
 	catalog *app.CatalogUseCase
+	regs    *app.RegistrationUseCase
 	logger  *slog.Logger
 }
 
 // NewTicketingHandler constructs a TicketingHandler.
-func NewTicketingHandler(catalog *app.CatalogUseCase, logger *slog.Logger) *TicketingHandler {
+func NewTicketingHandler(catalog *app.CatalogUseCase, regs *app.RegistrationUseCase, logger *slog.Logger) *TicketingHandler {
 	return &TicketingHandler{
 		catalog: catalog,
+		regs:    regs,
 		logger:  logger,
 	}
 }
@@ -317,7 +319,7 @@ func writeBindError(c *gin.Context, err error) {
 		httpx.WriteProblem(c, http.StatusRequestEntityTooLarge, "payload_too_large", "Request too large", "Request body exceeds size limit")
 		return
 	}
-	httpx.WriteProblem(c, http.StatusBadRequest, "bad_request", "Invalid request body", err.Error())
+	httpx.WriteProblem(c, http.StatusBadRequest, "bad_request", "Malformed JSON body", "Request body could not be parsed")
 }
 
 func setNoStore(c *gin.Context) {
@@ -329,7 +331,7 @@ func setEventPublicCacheHeaders(c *gin.Context, status domain.EventStatus, etag 
 	c.Header("ETag", etag)
 	c.Header("Vary", "Authorization")
 	if status == domain.EventDraft {
-		c.Header("Cache-Control", "private, max-age=15")
+		setNoStore(c)
 		return
 	}
 	c.Header("Cache-Control", "public, max-age=15, stale-while-revalidate=30")

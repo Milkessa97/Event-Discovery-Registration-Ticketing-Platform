@@ -181,7 +181,7 @@ func TestTicketingHandler_CatalogRBACEtagAndNoRawCountsLeak(t *testing.T) {
 	catalogUC := app.NewCatalogUseCase(repo, repo, app.CatalogConfig{AllowPaidTickets: false})
 	router := gin.New()
 	router.Use(httpx.CorrelationID())
-	ticketingv1.RegisterHandlersWithOptions(router, httpv1.NewTicketingHandler(catalogUC, logger), ticketingv1.GinServerOptions{
+	ticketingv1.RegisterHandlersWithOptions(router, httpv1.NewTicketingHandler(catalogUC, nil, logger), ticketingv1.GinServerOptions{
 		Middlewares:  []ticketingv1.MiddlewareFunc{ticketingv1.MiddlewareFunc(authn.OptionalAuth(verifier))},
 		ErrorHandler: httpx.ParamErrorHandler(),
 	})

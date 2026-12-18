@@ -384,7 +384,14 @@ func (r *txRepo) DeleteTicketTypeIfUnused(ctx context.Context, ticketTypeID stri
 	}
 	n, err := r.q.DeleteTicketTypeIfUnused(ctx, id)
 	if err != nil {
-		return false, err
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return false, &domain.ConflictError{
+				Code:    "ticket_type_in_use",
+				Message: "ticket type is referenced by existing registrations",
+			}
+		}
+		return false, mapPGError(err)
 	}
 	return n > 0, nil
 }
@@ -457,7 +464,14 @@ func (r *txRepo) ReplaceRegistrationQuestions(ctx context.Context, eventID strin
 		return nil, domain.ErrNotFound
 	}
 	if err := r.q.DeleteRegistrationQuestionsByEvent(ctx, eid); err != nil {
-		return nil, err
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return nil, &domain.ConflictError{
+				Code:    "questions_in_use",
+				Message: "registration questions cannot be replaced after answers have been submitted",
+			}
+		}
+		return nil, mapPGError(err)
 	}
 	out := make([]domain.RegistrationQuestion, 0, len(questions))
 	for _, q := range questions {
@@ -544,9 +558,17 @@ func mapPGError(err error) error {
 					Message: "capacity invariant violated (sold + held <= capacity)",
 				}
 			}
-			return fmt.Errorf("%w: database constraint %s failed", domain.ErrValidation, pgErr.ConstraintName)
+			return fmt.Errorf("%w: input violates a validation constraint", domain.ErrValidation)
 		case "23505":
+			if pgErr.ConstraintName == "uq_registrations_active_user_event" {
+				return &domain.ConflictError{
+					Code:    "already_registered",
+					Message: "you already have an active registration for this event",
+				}
+			}
 			return &domain.ConflictError{Code: "conflict", Message: "duplicate resource"}
+		case "23503":
+			return &domain.ConflictError{Code: "conflict", Message: "operation violates a resource reference constraint"}
 		}
 	}
 	return err

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/ticketing.registration.decided.v1.json",
+  "title": "ticketing.registration.decided.v1",
+  "description": "Emitted when an organizer approves, rejects, or waitlists a submitted registration.",
+  "type": "object",
+  "required": ["id", "type", "source", "time", "subject", "schema_version", "correlation_id", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "ticketing.registration.decided" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": ["registration_id", "event_id", "organization_id", "ticket_type_id", "user_id", "decision", "status", "decided_by", "decided_at"],
+      "properties": {
+        "registration_id": { "type": "string", "format": "uuid" },
+        "event_id": { "type": "string", "format": "uuid" },
+        "organization_id": { "type": "string", "format": "uuid" },
+        "ticket_type_id": { "type": "string", "format": "uuid" },
+        "user_id": { "type": "string", "format": "uuid" },
+        "decision": { "type": "string", "enum": ["approve", "reject", "waitlist"] },
+        "status": { "type": "string", "enum": ["confirmed", "rejected", "waitlisted"] },
+        "decided_by": { "type": "string", "format": "uuid" },
+        "decided_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

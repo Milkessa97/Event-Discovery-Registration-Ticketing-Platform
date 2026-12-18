@@ -54,7 +54,7 @@ func (uc *ReadModelSyncUseCase) HandleInTx(ctx context.Context, r ReadModelRepo,
 			DisplayName string    `json:"display_name"`
 			CreatedAt   time.Time `json:"created_at"`
 		}
-		if err := decodeStrictUUIDPayload(evt.Data, &p, p.UserID); err != nil {
+		if err := json.Unmarshal(evt.Data, &p); err != nil {
 			return fmt.Errorf("decode core.user.created: %w", err)
 		}
 		if _, err := uuid.Parse(p.UserID); err != nil {
@@ -298,10 +298,6 @@ func validateTwoUUIDs(a, b string) error {
 		return fmt.Errorf("invalid organization_id: %w", err)
 	}
 	return nil
-}
-
-func decodeStrictUUIDPayload(raw json.RawMessage, dst any, _ string) error {
-	return json.Unmarshal(raw, dst)
 }
 
 func pickTimestamp(preferred, fallback time.Time) time.Time {

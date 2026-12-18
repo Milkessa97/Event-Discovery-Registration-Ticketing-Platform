@@ -70,6 +70,27 @@ type OutboxEvent struct {
 	LastError     pgtype.Text        `json:"last_error"`
 }
 
+type Registration struct {
+	ID           pgtype.UUID        `json:"id"`
+	EventID      pgtype.UUID        `json:"event_id"`
+	TicketTypeID pgtype.UUID        `json:"ticket_type_id"`
+	UserID       pgtype.UUID        `json:"user_id"`
+	HolderName   string             `json:"holder_name"`
+	Status       string             `json:"status"`
+	DecidedBy    pgtype.UUID        `json:"decided_by"`
+	DecidedAt    pgtype.Timestamptz `json:"decided_at"`
+	CancelledAt  pgtype.Timestamptz `json:"cancelled_at"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type RegistrationAnswer struct {
+	RegistrationID pgtype.UUID        `json:"registration_id"`
+	QuestionID     pgtype.UUID        `json:"question_id"`
+	AnswerValue    string             `json:"answer_value"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type RegistrationQuestion struct {
 	ID           pgtype.UUID        `json:"id"`
 	EventID      pgtype.UUID        `json:"event_id"`
@@ -87,6 +108,25 @@ type RegistrationSetting struct {
 	Mode            string             `json:"mode"`
 	EventCapacity   pgtype.Int4        `json:"event_capacity"`
 	WaitlistEnabled bool               `json:"waitlist_enabled"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Ticket struct {
+	ID              pgtype.UUID        `json:"id"`
+	RegistrationID  pgtype.UUID        `json:"registration_id"`
+	EventID         pgtype.UUID        `json:"event_id"`
+	TicketTypeID    pgtype.UUID        `json:"ticket_type_id"`
+	UserID          pgtype.UUID        `json:"user_id"`
+	HolderName      string             `json:"holder_name"`
+	Status          string             `json:"status"`
+	QrKeyID         string             `json:"qr_key_id"`
+	QrToken         string             `json:"qr_token"`
+	CheckedInAt     pgtype.Timestamptz `json:"checked_in_at"`
+	CheckedInBy     pgtype.UUID        `json:"checked_in_by"`
+	CheckinDeviceID pgtype.Text        `json:"checkin_device_id"`
+	IssuedAt        pgtype.Timestamptz `json:"issued_at"`
+	CancelledAt     pgtype.Timestamptz `json:"cancelled_at"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }

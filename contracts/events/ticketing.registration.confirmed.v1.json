@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://event-platform.local/contracts/events/ticketing.registration.confirmed.v1.json",
+  "title": "ticketing.registration.confirmed.v1",
+  "description": "Emitted when a registration is confirmed (instant open registration or organizer approval).",
+  "type": "object",
+  "required": ["id", "type", "source", "time", "subject", "schema_version", "correlation_id", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "const": "ticketing.registration.confirmed" },
+    "source": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "minLength": 1 },
+    "schema_version": { "type": "integer", "const": 1 },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": ["registration_id", "event_id", "organization_id", "ticket_type_id", "user_id", "ticket_id", "confirmed_at"],
+      "properties": {
+        "registration_id": { "type": "string", "format": "uuid" },
+        "event_id": { "type": "string", "format": "uuid" },
+        "organization_id": { "type": "string", "format": "uuid" },
+        "ticket_type_id": { "type": "string", "format": "uuid" },
+        "user_id": { "type": "string", "format": "uuid" },
+        "ticket_id": { "type": "string", "format": "uuid" },
+        "confirmed_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

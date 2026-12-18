@@ -34,6 +34,27 @@ func (e AvailabilityBucket) Valid() bool {
 	}
 }
 
+// Defines values for DecisionAction.
+const (
+	Approve  DecisionAction = "approve"
+	Reject   DecisionAction = "reject"
+	Waitlist DecisionAction = "waitlist"
+)
+
+// Valid indicates whether the value is a known member of the DecisionAction enum.
+func (e DecisionAction) Valid() bool {
+	switch e {
+	case Approve:
+		return true
+	case Reject:
+		return true
+	case Waitlist:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuestionType.
 const (
 	LongText       QuestionType = "long_text"
@@ -82,8 +103,72 @@ func (e RegistrationMode) Valid() bool {
 	}
 }
 
+// Defines values for RegistrationStatus.
+const (
+	RegistrationStatusCancelled      RegistrationStatus = "cancelled"
+	RegistrationStatusConfirmed      RegistrationStatus = "confirmed"
+	RegistrationStatusPendingPayment RegistrationStatus = "pending_payment"
+	RegistrationStatusRejected       RegistrationStatus = "rejected"
+	RegistrationStatusSubmitted      RegistrationStatus = "submitted"
+	RegistrationStatusWaitlisted     RegistrationStatus = "waitlisted"
+)
+
+// Valid indicates whether the value is a known member of the RegistrationStatus enum.
+func (e RegistrationStatus) Valid() bool {
+	switch e {
+	case RegistrationStatusCancelled:
+		return true
+	case RegistrationStatusConfirmed:
+		return true
+	case RegistrationStatusPendingPayment:
+		return true
+	case RegistrationStatusRejected:
+		return true
+	case RegistrationStatusSubmitted:
+		return true
+	case RegistrationStatusWaitlisted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TicketStatus.
+const (
+	TicketStatusCancelled TicketStatus = "cancelled"
+	TicketStatusUsed      TicketStatus = "used"
+	TicketStatusValid     TicketStatus = "valid"
+)
+
+// Valid indicates whether the value is a known member of the TicketStatus enum.
+func (e TicketStatus) Valid() bool {
+	switch e {
+	case TicketStatusCancelled:
+		return true
+	case TicketStatusUsed:
+		return true
+	case TicketStatusValid:
+		return true
+	default:
+		return false
+	}
+}
+
 // AvailabilityBucket defines model for AvailabilityBucket.
 type AvailabilityBucket string
+
+// CreateRegistrationRequest defines model for CreateRegistrationRequest.
+type CreateRegistrationRequest struct {
+	Answers      *[]RegistrationAnswerInput `json:"answers"`
+	HolderName   *string                    `json:"holder_name"`
+	TicketTypeId openapi_types.UUID         `json:"ticket_type_id"`
+}
+
+// CreateRegistrationResponse defines model for CreateRegistrationResponse.
+type CreateRegistrationResponse struct {
+	Registration Registration `json:"registration"`
+	Ticket       *Ticket      `json:"ticket,omitempty"`
+}
 
 // CreateTicketTypeRequest defines model for CreateTicketTypeRequest.
 type CreateTicketTypeRequest struct {
@@ -95,6 +180,27 @@ type CreateTicketTypeRequest struct {
 	PriceAmountMinor *int64     `json:"price_amount_minor"`
 	SalesEndAt       *time.Time `json:"sales_end_at"`
 	SalesStartAt     *time.Time `json:"sales_start_at"`
+}
+
+// DecideRegistrationsRequest defines model for DecideRegistrationsRequest.
+type DecideRegistrationsRequest struct {
+	Action          DecisionAction       `json:"action"`
+	RegistrationIds []openapi_types.UUID `json:"registration_ids"`
+}
+
+// DecideRegistrationsResponse defines model for DecideRegistrationsResponse.
+type DecideRegistrationsResponse struct {
+	Registrations []Registration `json:"registrations"`
+	Tickets       []Ticket       `json:"tickets"`
+}
+
+// DecisionAction defines model for DecisionAction.
+type DecisionAction string
+
+// EventRegistrationListResponse defines model for EventRegistrationListResponse.
+type EventRegistrationListResponse struct {
+	Items      []RegistrationDetails `json:"items"`
+	NextCursor *string               `json:"next_cursor"`
 }
 
 // Money defines model for Money.
@@ -165,6 +271,45 @@ type PutRegistrationSettingsRequest struct {
 // QuestionType defines model for QuestionType.
 type QuestionType string
 
+// Registration defines model for Registration.
+type Registration struct {
+	CancelledAt    *time.Time          `json:"cancelled_at"`
+	CreatedAt      time.Time           `json:"created_at"`
+	DecidedAt      *time.Time          `json:"decided_at"`
+	DecidedBy      *openapi_types.UUID `json:"decided_by"`
+	EventId        openapi_types.UUID  `json:"event_id"`
+	EventSlug      string              `json:"event_slug"`
+	EventStartsAt  time.Time           `json:"event_starts_at"`
+	EventTitle     string              `json:"event_title"`
+	HolderName     string              `json:"holder_name"`
+	Id             openapi_types.UUID  `json:"id"`
+	Status         RegistrationStatus  `json:"status"`
+	TicketId       *openapi_types.UUID `json:"ticket_id"`
+	TicketTypeId   openapi_types.UUID  `json:"ticket_type_id"`
+	TicketTypeName string              `json:"ticket_type_name"`
+	UpdatedAt      time.Time           `json:"updated_at"`
+	UserId         openapi_types.UUID  `json:"user_id"`
+}
+
+// RegistrationAnswer defines model for RegistrationAnswer.
+type RegistrationAnswer struct {
+	QuestionId openapi_types.UUID `json:"question_id"`
+	Value      string             `json:"value"`
+}
+
+// RegistrationAnswerInput defines model for RegistrationAnswerInput.
+type RegistrationAnswerInput struct {
+	QuestionId openapi_types.UUID `json:"question_id"`
+	Value      string             `json:"value"`
+}
+
+// RegistrationDetails defines model for RegistrationDetails.
+type RegistrationDetails struct {
+	Answers      []RegistrationAnswer `json:"answers"`
+	Registration Registration         `json:"registration"`
+	Ticket       *Ticket              `json:"ticket,omitempty"`
+}
+
 // RegistrationMode defines model for RegistrationMode.
 type RegistrationMode string
 
@@ -201,6 +346,37 @@ type RegistrationSettings struct {
 	WaitlistEnabled bool               `json:"waitlist_enabled"`
 }
 
+// RegistrationStatus defines model for RegistrationStatus.
+type RegistrationStatus string
+
+// Ticket defines model for Ticket.
+type Ticket struct {
+	CancelledAt    *time.Time         `json:"cancelled_at"`
+	EventEndsAt    time.Time          `json:"event_ends_at"`
+	EventId        openapi_types.UUID `json:"event_id"`
+	EventSlug      string             `json:"event_slug"`
+	EventStartsAt  time.Time          `json:"event_starts_at"`
+	EventTimezone  string             `json:"event_timezone"`
+	EventTitle     string             `json:"event_title"`
+	HolderName     string             `json:"holder_name"`
+	Id             openapi_types.UUID `json:"id"`
+	IssuedAt       time.Time          `json:"issued_at"`
+	RegistrationId openapi_types.UUID `json:"registration_id"`
+	Status         TicketStatus       `json:"status"`
+	TicketTypeId   openapi_types.UUID `json:"ticket_type_id"`
+	TicketTypeName string             `json:"ticket_type_name"`
+	UserId         openapi_types.UUID `json:"user_id"`
+}
+
+// TicketListResponse defines model for TicketListResponse.
+type TicketListResponse struct {
+	Items      []Ticket `json:"items"`
+	NextCursor *string  `json:"next_cursor"`
+}
+
+// TicketStatus defines model for TicketStatus.
+type TicketStatus string
+
 // UpdateTicketTypeRequest defines model for UpdateTicketTypeRequest.
 type UpdateTicketTypeRequest struct {
 	Capacity         *int       `json:"capacity"`
@@ -213,14 +389,61 @@ type UpdateTicketTypeRequest struct {
 	SalesStartAt     *time.Time `json:"sales_start_at"`
 }
 
+// CursorParam defines model for CursorParam.
+type CursorParam = string
+
+// IdempotencyKeyHeader defines model for IdempotencyKeyHeader.
+type IdempotencyKeyHeader = string
+
+// LimitParam defines model for LimitParam.
+type LimitParam = int
+
 // ResourceIDParam defines model for ResourceIDParam.
 type ResourceIDParam = openapi_types.UUID
+
+// ListEventRegistrationsParams defines parameters for ListEventRegistrations.
+type ListEventRegistrationsParams struct {
+	Status       *RegistrationStatus `form:"status,omitempty" json:"status,omitempty"`
+	TicketTypeId *openapi_types.UUID `form:"ticket_type_id,omitempty" json:"ticket_type_id,omitempty"`
+	Cursor       *CursorParam        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit        *LimitParam         `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateRegistrationParams defines parameters for CreateRegistration.
+type CreateRegistrationParams struct {
+	IdempotencyKey IdempotencyKeyHeader `json:"Idempotency-Key"`
+}
+
+// ExportEventRegistrationsParams defines parameters for ExportEventRegistrations.
+type ExportEventRegistrationsParams struct {
+	Status       *RegistrationStatus `form:"status,omitempty" json:"status,omitempty"`
+	TicketTypeId *openapi_types.UUID `form:"ticket_type_id,omitempty" json:"ticket_type_id,omitempty"`
+}
+
+// ListMyRegistrationsParams defines parameters for ListMyRegistrations.
+type ListMyRegistrationsParams struct {
+	EventId *openapi_types.UUID `form:"event_id,omitempty" json:"event_id,omitempty"`
+	Cursor  *CursorParam        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit   *LimitParam         `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListMyTicketsParams defines parameters for ListMyTickets.
+type ListMyTicketsParams struct {
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *LimitParam  `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // PutRegistrationQuestionsJSONRequestBody defines body for PutRegistrationQuestions for application/json ContentType.
 type PutRegistrationQuestionsJSONRequestBody = PutRegistrationQuestionsRequest
 
 // PutRegistrationSettingsJSONRequestBody defines body for PutRegistrationSettings for application/json ContentType.
 type PutRegistrationSettingsJSONRequestBody = PutRegistrationSettingsRequest
+
+// CreateRegistrationJSONRequestBody defines body for CreateRegistration for application/json ContentType.
+type CreateRegistrationJSONRequestBody = CreateRegistrationRequest
+
+// DecideRegistrationsJSONRequestBody defines body for DecideRegistrations for application/json ContentType.
+type DecideRegistrationsJSONRequestBody = DecideRegistrationsRequest
 
 // CreateTicketTypeJSONRequestBody defines body for CreateTicketType for application/json ContentType.
 type CreateTicketTypeJSONRequestBody = CreateTicketTypeRequest
@@ -242,18 +465,45 @@ type ServerInterface interface {
 	// PutRegistrationSettings Create or update registration mode, event capacity, and waitlist setting (staff or owner)
 	// (PUT /v1/events/{id}/registration-settings)
 	PutRegistrationSettings(c *gin.Context, id ResourceIDParam)
+	// ListEventRegistrations List and filter event registrations with applicant answers (staff or owner)
+	// (GET /v1/events/{id}/registrations)
+	ListEventRegistrations(c *gin.Context, id ResourceIDParam, params ListEventRegistrationsParams)
+	// CreateRegistration Register for a published free event (open = instant confirmed + ticket; approval/application = submitted)
+	// (POST /v1/events/{id}/registrations)
+	CreateRegistration(c *gin.Context, id ResourceIDParam, params CreateRegistrationParams)
+	// DecideRegistrations Bulk approve, reject, or waitlist submitted/waitlisted registrations (staff or owner)
+	// (POST /v1/events/{id}/registrations/decisions)
+	DecideRegistrations(c *gin.Context, id ResourceIDParam)
+	// ExportEventRegistrations Stream CSV export of event registrations and answers with formula neutralization (staff or owner)
+	// (GET /v1/events/{id}/registrations/export)
+	ExportEventRegistrations(c *gin.Context, id ResourceIDParam, params ExportEventRegistrationsParams)
 	// ListTicketTypes List public ticket types with availability buckets (never exposes exact remaining counts)
 	// (GET /v1/events/{id}/ticket-types)
 	ListTicketTypes(c *gin.Context, id ResourceIDParam)
 	// CreateTicketType Create a ticket type for an event (staff or owner; paid types require P2 enablement and verified org)
 	// (POST /v1/events/{id}/ticket-types)
 	CreateTicketType(c *gin.Context, id ResourceIDParam)
+	// ListMyRegistrations List caller's registrations, optionally filtered by event_id
+	// (GET /v1/me/registrations)
+	ListMyRegistrations(c *gin.Context, params ListMyRegistrationsParams)
+	// ListMyTickets List tickets held by the authenticated user
+	// (GET /v1/me/tickets)
+	ListMyTickets(c *gin.Context, params ListMyTicketsParams)
+	// CancelRegistration Cancel caller's own active free registration (releases seat and voids issued ticket)
+	// (DELETE /v1/registrations/{id})
+	CancelRegistration(c *gin.Context, id ResourceIDParam)
+	// GetRegistration Fetch one registration and its answers (owner of registration or org staff/owner)
+	// (GET /v1/registrations/{id})
+	GetRegistration(c *gin.Context, id ResourceIDParam)
 	// DeleteTicketType Delete an unused ticket type (staff or owner; rejects if sold_count + held_count > 0)
 	// (DELETE /v1/ticket-types/{id})
 	DeleteTicketType(c *gin.Context, id ResourceIDParam)
 	// UpdateTicketType Edit a ticket type (staff or owner; cannot set capacity below sold + held)
 	// (PATCH /v1/ticket-types/{id})
 	UpdateTicketType(c *gin.Context, id ResourceIDParam)
+	// GetTicket Get one ticket by ID (ticket holder only)
+	// (GET /v1/tickets/{id})
+	GetTicket(c *gin.Context, id ResourceIDParam)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -365,6 +615,187 @@ func (siw *ServerInterfaceWrapper) PutRegistrationSettings(c *gin.Context) {
 	siw.Handler.PutRegistrationSettings(c, id)
 }
 
+// ListEventRegistrations operation middleware
+func (siw *ServerInterfaceWrapper) ListEventRegistrations(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListEventRegistrationsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "ticket_type_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ticket_type_id", c.Request.URL.Query(), &params.TicketTypeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ticket_type_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListEventRegistrations(c, id, params)
+}
+
+// CreateRegistration operation middleware
+func (siw *ServerInterfaceWrapper) CreateRegistration(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateRegistrationParams
+
+	headers := c.Request.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKeyHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for Idempotency-Key, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter Idempotency-Key: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Header parameter Idempotency-Key is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateRegistration(c, id, params)
+}
+
+// DecideRegistrations operation middleware
+func (siw *ServerInterfaceWrapper) DecideRegistrations(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DecideRegistrations(c, id)
+}
+
+// ExportEventRegistrations operation middleware
+func (siw *ServerInterfaceWrapper) ExportEventRegistrations(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportEventRegistrationsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "ticket_type_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ticket_type_id", c.Request.URL.Query(), &params.TicketTypeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ticket_type_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportEventRegistrations(c, id, params)
+}
+
 // ListTicketTypes operation middleware
 func (siw *ServerInterfaceWrapper) ListTicketTypes(c *gin.Context) {
 
@@ -413,6 +844,134 @@ func (siw *ServerInterfaceWrapper) CreateTicketType(c *gin.Context) {
 	}
 
 	siw.Handler.CreateTicketType(c, id)
+}
+
+// ListMyRegistrations operation middleware
+func (siw *ServerInterfaceWrapper) ListMyRegistrations(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyRegistrationsParams
+
+	// ------------- Optional query parameter "event_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "event_id", c.Request.URL.Query(), &params.EventId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter event_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListMyRegistrations(c, params)
+}
+
+// ListMyTickets operation middleware
+func (siw *ServerInterfaceWrapper) ListMyTickets(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyTicketsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListMyTickets(c, params)
+}
+
+// CancelRegistration operation middleware
+func (siw *ServerInterfaceWrapper) CancelRegistration(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CancelRegistration(c, id)
+}
+
+// GetRegistration operation middleware
+func (siw *ServerInterfaceWrapper) GetRegistration(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetRegistration(c, id)
 }
 
 // DeleteTicketType operation middleware
@@ -465,6 +1024,31 @@ func (siw *ServerInterfaceWrapper) UpdateTicketType(c *gin.Context) {
 	siw.Handler.UpdateTicketType(c, id)
 }
 
+// GetTicket operation middleware
+func (siw *ServerInterfaceWrapper) GetTicket(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceIDParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetTicket(c, id)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -500,4 +1084,13 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/v1/events/:id/registration-settings", wrapper.PutRegistrationSettings)
 	router.GET(options.BaseURL+"/v1/events/:id/registration-questions", wrapper.ListRegistrationQuestions)
 	router.PUT(options.BaseURL+"/v1/events/:id/registration-questions", wrapper.PutRegistrationQuestions)
+	router.GET(options.BaseURL+"/v1/events/:id/registrations", wrapper.ListEventRegistrations)
+	router.POST(options.BaseURL+"/v1/events/:id/registrations", wrapper.CreateRegistration)
+	router.POST(options.BaseURL+"/v1/events/:id/registrations/decisions", wrapper.DecideRegistrations)
+	router.GET(options.BaseURL+"/v1/events/:id/registrations/export", wrapper.ExportEventRegistrations)
+	router.GET(options.BaseURL+"/v1/me/registrations", wrapper.ListMyRegistrations)
+	router.DELETE(options.BaseURL+"/v1/registrations/:id", wrapper.CancelRegistration)
+	router.GET(options.BaseURL+"/v1/registrations/:id", wrapper.GetRegistration)
+	router.GET(options.BaseURL+"/v1/me/tickets", wrapper.ListMyTickets)
+	router.GET(options.BaseURL+"/v1/tickets/:id", wrapper.GetTicket)
 }

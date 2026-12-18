@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: Event Platform Ticketing API
   version: "1.0.0"
-  description: Ticket types, availability buckets, registration settings, and questions API (P1.4 ticketing catalog slice).
+  description: Ticket types, availability buckets, registration settings/questions, registrations, approvals, free tickets, and CSV export API.
 paths:
   /v1/events/{id}/ticket-types:
     get:
@@ -334,6 +334,387 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemError"
 
+  /v1/events/{id}/registrations:
+    post:
+      operationId: createRegistration
+      summary: Register for a published free event (open = instant confirmed + ticket; approval/application = submitted)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRegistrationRequest"
+      responses:
+        "201":
+          description: Registration submitted or confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateRegistrationResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event or ticket type not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Sold out, duplicate active registration, idempotency conflict, or paid ticket disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+    get:
+      operationId: listEventRegistrations
+      summary: List and filter event registrations with applicant answers (staff or owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/RegistrationStatus"
+        - name: ticket_type_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CursorParam"
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Event registrations page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventRegistrationListResponse"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/registrations/decisions:
+    post:
+      operationId: decideRegistrations
+      summary: Bulk approve, reject, or waitlist submitted/waitlisted registrations (staff or owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideRegistrationsRequest"
+      responses:
+        "200":
+          description: Bulk decisions applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecideRegistrationsResponse"
+        "400":
+          description: Malformed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event or registration not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Sold out or invalid state transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/events/{id}/registrations/export:
+    get:
+      operationId: exportEventRegistrations
+      summary: Stream CSV export of event registrations and answers with formula neutralization (staff or owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/RegistrationStatus"
+        - name: ticket_type_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: CSV export stream
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/me/registrations:
+    get:
+      operationId: listMyRegistrations
+      summary: List caller's registrations, optionally filtered by event_id
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: event_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CursorParam"
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Caller registrations page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventRegistrationListResponse"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/registrations/{id}:
+    get:
+      operationId: getRegistration
+      summary: Fetch one registration and its answers (owner of registration or org staff/owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      responses:
+        "200":
+          description: Registration details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Registration not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+    delete:
+      operationId: cancelRegistration
+      summary: Cancel caller's own active free registration (releases seat and voids issued ticket)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      responses:
+        "204":
+          description: Registration cancelled
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Registration not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "409":
+          description: Registration already inactive or ticket already checked in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/me/tickets:
+    get:
+      operationId: listMyTickets
+      summary: List tickets held by the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CursorParam"
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Tickets page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketListResponse"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
+  /v1/tickets/{id}:
+    get:
+      operationId: getTicket
+      summary: Get one ticket by ID (ticket holder only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceIDParam"
+      responses:
+        "200":
+          description: Ticket details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+        "404":
+          description: Ticket not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemError"
+
 components:
   parameters:
     ResourceIDParam:
@@ -343,6 +724,29 @@ components:
       schema:
         type: string
         format: uuid
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    CursorParam:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
 
   securitySchemes:
     bearerAuth:
@@ -620,3 +1024,223 @@ components:
           type: string
         correlation_id:
           type: string
+
+    RegistrationStatus:
+      type: string
+      enum: [submitted, confirmed, rejected, waitlisted, cancelled, pending_payment]
+
+    TicketStatus:
+      type: string
+      enum: [valid, used, cancelled]
+
+    DecisionAction:
+      type: string
+      enum: [approve, reject, waitlist]
+
+    RegistrationAnswerInput:
+      type: object
+      required: [question_id, value]
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        value:
+          type: string
+
+    CreateRegistrationRequest:
+      type: object
+      required: [ticket_type_id]
+      properties:
+        ticket_type_id:
+          type: string
+          format: uuid
+        holder_name:
+          type: string
+          nullable: true
+        answers:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/RegistrationAnswerInput"
+
+    RegistrationAnswer:
+      type: object
+      required: [question_id, value]
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        value:
+          type: string
+
+    Registration:
+      type: object
+      required: [id, event_id, ticket_type_id, ticket_type_name, event_title, event_slug, event_starts_at, user_id, holder_name, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        ticket_type_id:
+          type: string
+          format: uuid
+        ticket_type_name:
+          type: string
+        event_title:
+          type: string
+        event_slug:
+          type: string
+        event_starts_at:
+          type: string
+          format: date-time
+        user_id:
+          type: string
+          format: uuid
+        holder_name:
+          type: string
+        status:
+          $ref: "#/components/schemas/RegistrationStatus"
+        ticket_id:
+          type: string
+          format: uuid
+          nullable: true
+        decided_by:
+          type: string
+          format: uuid
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    RegistrationDetails:
+      type: object
+      required: [registration, answers]
+      properties:
+        registration:
+          $ref: "#/components/schemas/Registration"
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationAnswer"
+        ticket:
+          $ref: "#/components/schemas/Ticket"
+          nullable: true
+
+    CreateRegistrationResponse:
+      type: object
+      required: [registration]
+      properties:
+        registration:
+          $ref: "#/components/schemas/Registration"
+        ticket:
+          $ref: "#/components/schemas/Ticket"
+          nullable: true
+
+    EventRegistrationListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationDetails"
+        next_cursor:
+          type: string
+          nullable: true
+
+    DecideRegistrationsRequest:
+      type: object
+      required: [action, registration_ids]
+      properties:
+        action:
+          $ref: "#/components/schemas/DecisionAction"
+        registration_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+
+    DecideRegistrationsResponse:
+      type: object
+      required: [registrations, tickets]
+      properties:
+        registrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Registration"
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+
+    Ticket:
+      type: object
+      required: [id, registration_id, event_id, ticket_type_id, ticket_type_name, event_title, event_slug, event_starts_at, event_ends_at, event_timezone, user_id, holder_name, status, issued_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        registration_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        ticket_type_id:
+          type: string
+          format: uuid
+        ticket_type_name:
+          type: string
+        event_title:
+          type: string
+        event_slug:
+          type: string
+        event_starts_at:
+          type: string
+          format: date-time
+        event_ends_at:
+          type: string
+          format: date-time
+        event_timezone:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+        holder_name:
+          type: string
+        status:
+          $ref: "#/components/schemas/TicketStatus"
+        issued_at:
+          type: string
+          format: date-time
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    TicketListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+        next_cursor:
+          type: string
+          nullable: true
